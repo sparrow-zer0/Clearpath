@@ -19,6 +19,7 @@ service cloud.firestore {
     // Fields:
     //   - userId: string (required, matches parent)
     //   - creditorName: string (required, 1-100 chars)
+    //   - category: string (required, enum)
     //   - startingBalance: number (required, positive)
     //   - currentBalance: number (required, positive)
     //   - apr: number (required, 0-100)
@@ -64,9 +65,10 @@ service cloud.firestore {
     }
 
     function isValidDebt(data, userId) {
-      return data.keys().hasAll(['userId', 'creditorName', 'startingBalance', 'currentBalance', 'apr', 'minimumPayment']) &&
+      return data.keys().hasAll(['userId', 'creditorName', 'category', 'startingBalance', 'currentBalance', 'apr', 'minimumPayment']) &&
              data.userId == userId &&
              data.creditorName is string && data.creditorName.size() > 0 && data.creditorName.size() <= 100 &&
+             data.category in ['credit_card', 'student_loan', 'mortgage', 'auto_loan', 'personal_loan', 'medical', 'other'] &&
              data.startingBalance is number && data.startingBalance >= 0 &&
              data.currentBalance is number && data.currentBalance >= 0 &&
              data.apr is number && data.apr >= 0 && data.apr <= 100 &&

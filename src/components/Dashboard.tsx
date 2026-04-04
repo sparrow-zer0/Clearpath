@@ -5,11 +5,16 @@ import { useAuth } from './AuthContext';
 import { useDebt } from './DebtContext';
 import { formatCurrency, formatPercent, formatDate, cn } from '../lib/utils';
 import { FINANCIAL_AFFIRMATIONS } from '../constants';
+import DebtChart from './DebtChart';
+import DebtDistributionChart from './DebtDistributionChart';
 
 export default function Dashboard({ onOpenMenu }: { onOpenMenu: () => void }) {
   const { user, updateHabits } = useAuth();
   const { debts, stats } = useDebt();
   const [affirmation, setAffirmation] = useState('');
+
+  const sortedDebts = [...debts].sort((a, b) => a.currentBalance - b.currentBalance);
+  const currentSnowballId = sortedDebts.length > 0 ? sortedDebts[0].id : null;
 
   useEffect(() => {
     const randomAffirmation = FINANCIAL_AFFIRMATIONS[Math.floor(Math.random() * FINANCIAL_AFFIRMATIONS.length)];
@@ -121,13 +126,24 @@ export default function Dashboard({ onOpenMenu }: { onOpenMenu: () => void }) {
         </div>
       </section>
 
+      {/* Charts Section */}
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <DebtChart />
+        <DebtDistributionChart />
+      </section>
+
       {/* Individual Information */}
       <section className="space-y-8">
         <h3 className="text-sm font-mono text-gray-500 uppercase tracking-widest">Your Debts</h3>
         <div className="space-y-4">
           {debts.length > 0 ? (
             debts.map((debt, index) => (
-              <DebtRow key={debt.id} debt={debt} index={index} />
+              <DebtRow 
+                key={debt.id} 
+                debt={debt} 
+                index={index} 
+                isCurrentSnowball={debt.id === currentSnowballId}
+              />
             ))
           ) : (
             <div className="text-center py-12 border-2 border-dashed border-gray-200 dark:border-gray-800 rounded-2xl">
@@ -177,7 +193,7 @@ function StatCard({ label, value, icon, color }: { label: string, value: string,
   );
 }
 
-function DebtRow({ debt, index }: { debt: any, index: number }) {
+function DebtRow({ debt, index, isCurrentSnowball }: { debt: any, index: number, isCurrentSnowball?: boolean }) {
   const { user } = useAuth();
   const progress = (debt.startingBalance - debt.currentBalance) / debt.startingBalance * 100;
   
@@ -188,10 +204,28 @@ function DebtRow({ debt, index }: { debt: any, index: number }) {
   return (
     <motion.div 
       initial={{ opacity: 0, x: -20 }}
-      animate={{ opacity: 1, x: 0 }}
-      transition={{ delay: index * 0.1 }}
-      className="group p-6 bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl hover:border-black dark:hover:border-white transition-all"
+      animate={{ 
+        opacity: 1, 
+        x: 0,
+        borderColor: isCurrentSnowball ? ['rgba(59, 130, 246, 0.2)', 'rgba(59, 130, 246, 0.8)', 'rgba(59, 130, 246, 0.2)'] : undefined,
+      }}
+      transition={{ 
+        delay: index * 0.1,
+        borderColor: isCurrentSnowball ? { duration: 2, repeat: Infinity, ease: "easeInOut" } : undefined
+      }}
+      className={cn(
+        "group p-6 bg-white dark:bg-gray-900 border rounded-2xl transition-all relative overflow-hidden",
+        isCurrentSnowball 
+          ? "border-blue-500/50 shadow-lg shadow-blue-500/5 ring-1 ring-blue-500/20" 
+          : "border-gray-100 dark:border-gray-800 hover:border-black dark:hover:border-white"
+      )}
     >
+      {isCurrentSnowball && (
+        <div className="absolute top-0 right-0 bg-blue-500 text-white text-[10px] font-mono px-3 py-1 rounded-bl-xl uppercase tracking-widest flex items-center gap-1">
+          <TrendingDown className="w-3 h-3" />
+          Current Snowball
+        </div>
+      )}
       <div className="flex flex-col md:flex-row justify-between gap-6">
         <div className="space-y-1">
           <h4 className="text-lg font-medium text-black dark:text-white">{debt.creditorName}</h4>

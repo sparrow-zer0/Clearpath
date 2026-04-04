@@ -1,10 +1,27 @@
-import { Debt, AggregateStats, Milestone } from '../types';
+import { Debt, AggregateStats, Milestone, CategoryDistribution } from '../types';
+
+const CATEGORY_COLORS: Record<string, string> = {
+  credit_card: '#EF4444', // Red
+  student_loan: '#3B82F6', // Blue
+  mortgage: '#10B981', // Green
+  auto_loan: '#F59E0B', // Amber
+  personal_loan: '#8B5CF6', // Violet
+  medical: '#EC4899', // Pink
+  other: '#6B7280', // Gray
+};
+
+export interface ProjectionPoint {
+  month: number;
+  date: string;
+  remainingBalance: number;
+  totalInterestPaid: number;
+}
 
 export function calculateSnowballStats(
   debts: Debt[],
   extraPayment: number,
   milestones: Milestone[]
-): AggregateStats {
+): AggregateStats & { projection: ProjectionPoint[] } {
   if (debts.length === 0) {
     return {
       totalDebt: 0,
@@ -13,8 +30,24 @@ export function calculateSnowballStats(
       totalInterestSaved: 0,
       nextMilestone: null,
       totalProgress: 0,
+      projection: [],
+      categoryDistribution: [],
     };
   }
+
+  // Calculate Category Distribution
+  const categoryMap = new Map<string, number>();
+  debts.forEach(debt => {
+    const category = debt.category || 'other';
+    const current = categoryMap.get(category) || 0;
+    categoryMap.set(category, current + debt.currentBalance);
+  });
+
+  const categoryDistribution: CategoryDistribution[] = Array.from(categoryMap.entries()).map(([category, value]) => ({
+    category: (category || 'other').replace('_', ' '),
+    value,
+    color: CATEGORY_COLORS[category] || CATEGORY_COLORS.other,
+  })).sort((a, b) => b.value - a.value);
 
   // Sort debts by balance (Snowball Method: smallest to largest)
   const sortedDebts = [...debts].sort((a, b) => a.currentBalance - b.currentBalance);
@@ -30,18 +63,24 @@ export function calculateSnowballStats(
     totalPaid += (debt.startingBalance - debt.currentBalance);
   });
 
-  // Simplified calculation for months left and interest saved
-  // In a real snowball method, as one debt is paid off, its minimum payment is added to the next debt.
-  
+  // Simulation for projection
   let months = 0;
   let simulatedDebts = sortedDebts.map(d => ({ ...d }));
-  let totalInterest = 0;
   let totalInterestWithSnowball = 0;
+  const projection: ProjectionPoint[] = [];
+  
+  // Initial point
+  projection.push({
+    month: 0,
+    date: new Date().toISOString(),
+    remainingBalance: totalDebt,
+    totalInterestPaid: 0,
+  });
 
-  // Basic simulation of snowball method
-  while (simulatedDebts.some(d => d.currentBalance > 0) && months < 600) { // Cap at 50 years
+  while (simulatedDebts.some(d => d.currentBalance > 0) && months < 600) {
     months++;
     let availableSnowball = currentExtraPayment;
+    let currentMonthBalance = 0;
 
     for (let i = 0; i < simulatedDebts.length; i++) {
       const debt = simulatedDebts[i];
@@ -51,7 +90,7 @@ export function calculateSnowballStats(
       totalInterestWithSnowball += monthlyInterest;
       
       let payment = debt.minimumPayment + availableSnowball;
-      availableSnowball = 0; // Snowball used for the first active debt
+      availableSnowball = 0;
 
       if (payment > debt.currentBalance + monthlyInterest) {
         availableSnowball = payment - (debt.currentBalance + monthlyInterest);
@@ -59,17 +98,29 @@ export function calculateSnowballStats(
       } else {
         debt.currentBalance = debt.currentBalance + monthlyInterest - payment;
       }
+      currentMonthBalance += debt.currentBalance;
     }
+
+    const date = new Date();
+    date.setMonth(date.getMonth() + months);
+    
+    projection.push({
+      month: months,
+      date: date.toISOString(),
+      remainingBalance: currentMonthBalance,
+      totalInterestPaid: totalInterestWithSnowball,
+    });
   }
 
   // Calculate interest without snowball for comparison (simplified)
+  let totalInterestWithoutSnowball = 0;
   sortedDebts.forEach(debt => {
     let balance = debt.currentBalance;
     while (balance > 0) {
       const monthlyInterest = (balance * (debt.apr / 100)) / 12;
-      totalInterest += monthlyInterest;
+      totalInterestWithoutSnowball += monthlyInterest;
       balance = balance + monthlyInterest - debt.minimumPayment;
-      if (debt.minimumPayment <= monthlyInterest) break; // Avoid infinite loop if min payment < interest
+      if (debt.minimumPayment <= monthlyInterest) break;
     }
   });
 
@@ -80,9 +131,11 @@ export function calculateSnowballStats(
     totalDebt,
     totalPaid,
     estimatedMonthsLeft: months,
-    totalInterestSaved: Math.max(0, totalInterest - totalInterestWithSnowball),
+    totalInterestSaved: Math.max(0, totalInterestWithoutSnowball - totalInterestWithSnowball),
     nextMilestone,
     totalProgress,
+    projection,
+    categoryDistribution,
   };
 }
 

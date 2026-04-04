@@ -29,6 +29,8 @@ export function DebtProvider({ children }: { children: React.ReactNode }) {
     totalInterestSaved: 0,
     nextMilestone: null,
     totalProgress: 0,
+    projection: [],
+    categoryDistribution: [],
   });
 
   useEffect(() => {

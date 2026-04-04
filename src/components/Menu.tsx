@@ -1,19 +1,23 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, CreditCard, Award, Settings, LogOut, Moon, Sun, Plus, Trash2, ChevronRight } from 'lucide-react';
+import { X, CreditCard, Award, Settings, LogOut, Moon, Sun, Plus, Trash2, ChevronRight, Pencil } from 'lucide-react';
 import { useAuth } from './AuthContext';
 import { useDebt } from './DebtContext';
 import { useTheme } from './ThemeContext';
 import { formatCurrency, cn } from '../lib/utils';
+import { DebtCategory } from '../types';
 
 export default function Menu({ isOpen, onClose }: { isOpen: boolean, onClose: () => void }) {
   const { user, logout, updateSettings } = useAuth();
-  const { debts, milestones, addDebt, deleteDebt, addMilestone, deleteMilestone } = useDebt();
+  const { debts, milestones, addDebt, updateDebt, deleteDebt, addMilestone, deleteMilestone, updateMilestone } = useDebt();
   const { theme, toggleTheme } = useTheme();
   const [activeTab, setActiveTab] = useState<'creditors' | 'milestones' | 'settings'>('creditors');
+  const [editingMilestoneId, setEditingMilestoneId] = useState<string | null>(null);
+  const [editingDebtId, setEditingDebtId] = useState<string | null>(null);
 
   const [newDebt, setNewDebt] = useState({
     creditorName: '',
+    category: 'credit_card' as DebtCategory,
     startingBalance: '',
     currentBalance: '',
     apr: '',
@@ -28,25 +32,89 @@ export default function Menu({ isOpen, onClose }: { isOpen: boolean, onClose: ()
 
   const handleAddDebt = async (e: React.FormEvent) => {
     e.preventDefault();
-    await addDebt({
+    
+    const startingBalance = parseFloat(newDebt.startingBalance);
+    const currentBalance = parseFloat(newDebt.currentBalance);
+    const apr = parseFloat(newDebt.apr);
+    const minimumPayment = parseFloat(newDebt.minimumPayment);
+
+    if (startingBalance < 0 || currentBalance < 0 || apr < 0 || apr > 100 || minimumPayment < 0) {
+      return;
+    }
+
+    const debtData = {
       creditorName: newDebt.creditorName,
-      startingBalance: parseFloat(newDebt.startingBalance),
-      currentBalance: parseFloat(newDebt.currentBalance),
-      apr: parseFloat(newDebt.apr),
-      minimumPayment: parseFloat(newDebt.minimumPayment),
-      order: debts.length,
-    });
-    setNewDebt({ creditorName: '', startingBalance: '', currentBalance: '', apr: '', minimumPayment: '' });
+      category: newDebt.category || 'other',
+      startingBalance,
+      currentBalance,
+      apr,
+      minimumPayment,
+    };
+
+    if (editingDebtId) {
+      await updateDebt(editingDebtId, debtData);
+      setEditingDebtId(null);
+    } else {
+      await addDebt({
+        ...debtData,
+        order: debts.length,
+      });
+    }
+    setNewDebt({ creditorName: '', category: 'credit_card', startingBalance: '', currentBalance: '', apr: '', minimumPayment: '' });
   };
 
-  const handleAddMilestone = async (e: React.FormEvent) => {
-    e.preventDefault();
-    await addMilestone({
-      title: newMilestone.title,
-      description: newMilestone.description,
-      type: 'user',
-      targetDate: newMilestone.targetDate || undefined,
+  const startEditingDebt = (debt: any) => {
+    setEditingDebtId(debt.id);
+    setNewDebt({
+      creditorName: debt.creditorName,
+      category: (debt.category || 'other') as DebtCategory,
+      startingBalance: debt.startingBalance.toString(),
+      currentBalance: debt.currentBalance.toString(),
+      apr: debt.apr.toString(),
+      minimumPayment: debt.minimumPayment.toString()
     });
+    // Scroll to form
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const cancelEditingDebt = () => {
+    setEditingDebtId(null);
+    setNewDebt({ creditorName: '', category: 'credit_card', startingBalance: '', currentBalance: '', apr: '', minimumPayment: '' });
+  };
+
+  const handleMilestoneSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (editingMilestoneId) {
+      await updateMilestone(editingMilestoneId, {
+        title: newMilestone.title,
+        description: newMilestone.description,
+        targetDate: newMilestone.targetDate || undefined,
+      });
+      setEditingMilestoneId(null);
+    } else {
+      await addMilestone({
+        title: newMilestone.title,
+        description: newMilestone.description,
+        type: 'user',
+        targetDate: newMilestone.targetDate || undefined,
+      });
+    }
+    setNewMilestone({ title: '', description: '', targetDate: '' });
+  };
+
+  const startEditingMilestone = (m: any) => {
+    setEditingMilestoneId(m.id);
+    setNewMilestone({
+      title: m.title,
+      description: m.description || '',
+      targetDate: m.targetDate || ''
+    });
+    // Scroll to form
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const cancelEditingMilestone = () => {
+    setEditingMilestoneId(null);
     setNewMilestone({ title: '', description: '', targetDate: '' });
   };
 
@@ -94,7 +162,21 @@ export default function Menu({ isOpen, onClose }: { isOpen: boolean, onClose: ()
             <div className="space-y-12">
               {activeTab === 'creditors' && (
                 <div className="space-y-12">
-                  <form onSubmit={handleAddDebt} className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-gray-50 dark:bg-gray-900 p-8 rounded-2xl">
+                  <div className="space-y-6">
+                    <div className="flex justify-between items-center">
+                      <h3 className="text-sm font-mono text-gray-500 uppercase tracking-widest">
+                        {editingDebtId ? 'Edit Creditor' : 'Add New Creditor'}
+                      </h3>
+                      {editingDebtId && (
+                        <button 
+                          onClick={cancelEditingDebt}
+                          className="text-xs font-mono text-red-500 uppercase tracking-widest hover:underline"
+                        >
+                          Cancel Edit
+                        </button>
+                      )}
+                    </div>
+                    <form onSubmit={handleAddDebt} className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-gray-50 dark:bg-gray-900 p-8 rounded-2xl">
                     <div className="space-y-2">
                       <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">Creditor Name</label>
                       <input 
@@ -106,10 +188,29 @@ export default function Menu({ isOpen, onClose }: { isOpen: boolean, onClose: ()
                       />
                     </div>
                     <div className="space-y-2">
+                      <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">Category</label>
+                      <select 
+                        required
+                        value={newDebt.category}
+                        onChange={e => setNewDebt({ ...newDebt, category: e.target.value as DebtCategory })}
+                        className="w-full bg-white dark:bg-black border border-gray-200 dark:border-gray-800 p-3 rounded-xl focus:outline-none focus:border-black dark:focus:border-white"
+                      >
+                        <option value="credit_card">Credit Card</option>
+                        <option value="student_loan">Student Loan</option>
+                        <option value="mortgage">Mortgage</option>
+                        <option value="auto_loan">Auto Loan</option>
+                        <option value="personal_loan">Personal Loan</option>
+                        <option value="medical">Medical</option>
+                        <option value="other">Other</option>
+                      </select>
+                    </div>
+                    <div className="space-y-2">
                       <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">Starting Balance</label>
                       <input 
                         required
                         type="number"
+                        min="0"
+                        step="0.01"
                         value={newDebt.startingBalance}
                         onChange={e => setNewDebt({ ...newDebt, startingBalance: e.target.value })}
                         className="w-full bg-white dark:bg-black border border-gray-200 dark:border-gray-800 p-3 rounded-xl focus:outline-none focus:border-black dark:focus:border-white"
@@ -121,6 +222,8 @@ export default function Menu({ isOpen, onClose }: { isOpen: boolean, onClose: ()
                       <input 
                         required
                         type="number"
+                        min="0"
+                        step="0.01"
                         value={newDebt.currentBalance}
                         onChange={e => setNewDebt({ ...newDebt, currentBalance: e.target.value })}
                         className="w-full bg-white dark:bg-black border border-gray-200 dark:border-gray-800 p-3 rounded-xl focus:outline-none focus:border-black dark:focus:border-white"
@@ -132,6 +235,8 @@ export default function Menu({ isOpen, onClose }: { isOpen: boolean, onClose: ()
                       <input 
                         required
                         type="number"
+                        min="0"
+                        max="100"
                         step="0.01"
                         value={newDebt.apr}
                         onChange={e => setNewDebt({ ...newDebt, apr: e.target.value })}
@@ -144,6 +249,8 @@ export default function Menu({ isOpen, onClose }: { isOpen: boolean, onClose: ()
                       <input 
                         required
                         type="number"
+                        min="0"
+                        step="0.01"
                         value={newDebt.minimumPayment}
                         onChange={e => setNewDebt({ ...newDebt, minimumPayment: e.target.value })}
                         className="w-full bg-white dark:bg-black border border-gray-200 dark:border-gray-800 p-3 rounded-xl focus:outline-none focus:border-black dark:focus:border-white"
@@ -155,25 +262,38 @@ export default function Menu({ isOpen, onClose }: { isOpen: boolean, onClose: ()
                         type="submit"
                         className="w-full bg-black dark:bg-white text-white dark:text-black p-3 rounded-xl font-medium hover:opacity-90 transition-opacity flex items-center justify-center gap-2"
                       >
-                        <Plus className="w-4 h-4" /> Add Creditor
+                        {editingDebtId ? <Pencil className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                        {editingDebtId ? 'Update Creditor' : 'Add Creditor'}
                       </button>
                     </div>
                   </form>
+                </div>
 
-                  <div className="space-y-4">
+                <div className="space-y-4">
                     <h3 className="text-sm font-mono text-gray-500 uppercase tracking-widest">Manage Creditors</h3>
                     {debts.map(debt => (
                       <div key={debt.id} className="flex justify-between items-center p-4 border border-gray-100 dark:border-gray-800 rounded-xl">
                         <div>
                           <p className="font-medium">{debt.creditorName}</p>
+                          <p className="text-xs text-gray-400 uppercase tracking-widest font-mono">{(debt.category || 'other').replace('_', ' ')}</p>
                           <p className="text-sm text-gray-500">{formatCurrency(debt.currentBalance, user?.settings.currency, user?.settings.locale)}</p>
                         </div>
-                        <button 
-                          onClick={() => deleteDebt(debt.id)}
-                          className="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-full transition-colors"
-                        >
-                          <Trash2 className="w-5 h-5" />
-                        </button>
+                        <div className="flex items-center gap-2">
+                          <button 
+                            onClick={() => startEditingDebt(debt)}
+                            className="p-2 text-gray-400 hover:text-black dark:hover:text-white hover:bg-gray-50 dark:hover:bg-gray-900 rounded-full transition-colors"
+                            title="Edit Creditor"
+                          >
+                            <Pencil className="w-5 h-5" />
+                          </button>
+                          <button 
+                            onClick={() => deleteDebt(debt.id)}
+                            className="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-full transition-colors"
+                            title="Delete Creditor"
+                          >
+                            <Trash2 className="w-5 h-5" />
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -182,7 +302,21 @@ export default function Menu({ isOpen, onClose }: { isOpen: boolean, onClose: ()
 
               {activeTab === 'milestones' && (
                 <div className="space-y-12">
-                  <form onSubmit={handleAddMilestone} className="space-y-6 bg-gray-50 dark:bg-gray-900 p-8 rounded-2xl">
+                  <form onSubmit={handleMilestoneSubmit} className="space-y-6 bg-gray-50 dark:bg-gray-900 p-8 rounded-2xl">
+                    <div className="flex justify-between items-center mb-4">
+                      <h3 className="text-sm font-mono text-gray-500 uppercase tracking-widest">
+                        {editingMilestoneId ? 'Edit Milestone' : 'Add New Milestone'}
+                      </h3>
+                      {editingMilestoneId && (
+                        <button 
+                          type="button"
+                          onClick={cancelEditingMilestone}
+                          className="text-xs font-mono text-red-500 uppercase tracking-widest hover:underline"
+                        >
+                          Cancel Edit
+                        </button>
+                      )}
+                    </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                       <div className="space-y-2">
                         <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">Milestone Title</label>
@@ -217,7 +351,8 @@ export default function Menu({ isOpen, onClose }: { isOpen: boolean, onClose: ()
                       type="submit"
                       className="w-full bg-black dark:bg-white text-white dark:text-black p-3 rounded-xl font-medium hover:opacity-90 transition-opacity flex items-center justify-center gap-2"
                     >
-                      <Plus className="w-4 h-4" /> Add Milestone
+                      {editingMilestoneId ? <Pencil className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                      {editingMilestoneId ? 'Update Milestone' : 'Add Milestone'}
                     </button>
                   </form>
 
@@ -225,16 +360,29 @@ export default function Menu({ isOpen, onClose }: { isOpen: boolean, onClose: ()
                     <h3 className="text-sm font-mono text-gray-500 uppercase tracking-widest">Manage Milestones</h3>
                     {milestones.map(m => (
                       <div key={m.id} className="flex justify-between items-center p-4 border border-gray-100 dark:border-gray-800 rounded-xl">
-                        <div>
+                        <div className="flex-1">
                           <p className="font-medium">{m.title}</p>
                           <p className="text-sm text-gray-500">{m.type === 'auto' ? 'Automatic' : 'User Goal'}</p>
+                          {m.description && <p className="text-xs text-gray-400 mt-1 line-clamp-1">{m.description}</p>}
                         </div>
-                        <button 
-                          onClick={() => deleteMilestone(m.id)}
-                          className="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-full transition-colors"
-                        >
-                          <Trash2 className="w-5 h-5" />
-                        </button>
+                        <div className="flex items-center gap-2">
+                          {m.type === 'user' && (
+                            <button 
+                              onClick={() => startEditingMilestone(m)}
+                              className="p-2 text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-full transition-colors"
+                              title="Edit Milestone"
+                            >
+                              <Pencil className="w-5 h-5" />
+                            </button>
+                          )}
+                          <button 
+                            onClick={() => deleteMilestone(m.id)}
+                            className="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-full transition-colors"
+                            title="Delete Milestone"
+                          >
+                            <Trash2 className="w-5 h-5" />
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -254,12 +402,13 @@ export default function Menu({ isOpen, onClose }: { isOpen: boolean, onClose: ()
                           icon={theme === 'light' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
                         />
                         <div className="space-y-2">
-                          <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">Extra Snowball Payment</label>
+                          <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">Extra Monthly Payment</label>
                           <input 
                             type="number"
                             value={user?.settings.extraPayment}
                             onChange={e => updateSettings({ extraPayment: parseFloat(e.target.value) || 0 })}
                             className="w-full bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-3 rounded-xl focus:outline-none focus:border-black dark:focus:border-white"
+                            placeholder="0.00"
                           />
                         </div>
                       </div>

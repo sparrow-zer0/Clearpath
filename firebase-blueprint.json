@@ -38,6 +38,7 @@
         "id": { "type": "string" },
         "userId": { "type": "string" },
         "creditorName": { "type": "string" },
+        "category": { "type": "string", "enum": ["credit_card", "student_loan", "mortgage", "auto_loan", "personal_loan", "medical", "other"] },
         "startingBalance": { "type": "number" },
         "currentBalance": { "type": "number" },
         "apr": { "type": "number" },

@@ -5,6 +5,7 @@ import { DebtProvider } from './components/DebtContext';
 import Dashboard from './components/Dashboard';
 import Menu from './components/Menu';
 import Login from './components/Login';
+import DebtChart from './components/DebtChart';
 
 function AppContent() {
   const { user, loading } = useAuth();

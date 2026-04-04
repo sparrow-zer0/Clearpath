@@ -21,10 +21,13 @@ export interface UserProfile {
   habits: DailyHabits;
 }
 
+export type DebtCategory = 'credit_card' | 'student_loan' | 'mortgage' | 'auto_loan' | 'personal_loan' | 'medical' | 'other';
+
 export interface Debt {
   id: string;
   userId: string;
   creditorName: string;
+  category: DebtCategory;
   startingBalance: number;
   currentBalance: number;
   apr: number;
@@ -46,6 +49,12 @@ export interface Milestone {
   completedAt?: string;
 }
 
+export interface CategoryDistribution {
+  category: string;
+  value: number;
+  color: string;
+}
+
 export interface AggregateStats {
   totalDebt: number;
   totalPaid: number;
@@ -53,4 +62,11 @@ export interface AggregateStats {
   totalInterestSaved: number;
   nextMilestone: Milestone | null;
   totalProgress: number;
+  projection: {
+    month: number;
+    date: string;
+    remainingBalance: number;
+    totalInterestPaid: number;
+  }[];
+  categoryDistribution: CategoryDistribution[];
 }
