@@ -1,0 +1,81 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile and settings",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "settings": {
+          "type": "object",
+          "properties": {
+            "locale": { "type": "string" },
+            "language": { "type": "string" },
+            "currency": { "type": "string" },
+            "theme": { "type": "string", "enum": ["light", "dark"] },
+            "extraPayment": { "type": "number" }
+          }
+        },
+        "habits": {
+          "type": "object",
+          "properties": {
+            "lastChecked": { "type": "string", "format": "date" },
+            "didntSpend": { "type": "boolean" },
+            "reviewedBudget": { "type": "boolean" },
+            "trackedExpenses": { "type": "boolean" }
+          }
+        }
+      },
+      "required": ["uid", "email"]
+    },
+    "Debt": {
+      "title": "Debt",
+      "description": "Information about a specific debt",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "creditorName": { "type": "string" },
+        "startingBalance": { "type": "number" },
+        "currentBalance": { "type": "number" },
+        "apr": { "type": "number" },
+        "minimumPayment": { "type": "number" },
+        "order": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "creditorName", "startingBalance", "currentBalance", "apr", "minimumPayment"]
+    },
+    "Milestone": {
+      "title": "Milestone",
+      "description": "A financial milestone or goal",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "type": { "type": "string", "enum": ["user", "auto"] },
+        "targetDate": { "type": "string", "format": "date" },
+        "completed": { "type": "boolean" },
+        "completedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "type"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profile and settings"
+    },
+    "/users/{userId}/debts/{debtId}": {
+      "schema": "Debt",
+      "description": "User debts"
+    },
+    "/users/{userId}/milestones/{milestoneId}": {
+      "schema": "Milestone",
+      "description": "User milestones"
+    }
+  }
+}

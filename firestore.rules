@@ -1,0 +1,113 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: userId (UID)
+    // Fields:
+    //   - uid: string (required)
+    //   - email: string (required, email format)
+    //   - displayName: string (optional)
+    //   - settings: map (required)
+    //   - habits: map (required)
+    //
+    // Collection: users/{userId}/debts
+    // Document ID: debtId
+    // Fields:
+    //   - userId: string (required, matches parent)
+    //   - creditorName: string (required, 1-100 chars)
+    //   - startingBalance: number (required, positive)
+    //   - currentBalance: number (required, positive)
+    //   - apr: number (required, 0-100)
+    //   - minimumPayment: number (required, positive)
+    //   - order: integer (required)
+    //   - createdAt: timestamp/string (required)
+    //
+    // Collection: users/{userId}/milestones
+    // Document ID: milestoneId
+    // Fields:
+    //   - userId: string (required, matches parent)
+    //   - title: string (required, 1-100 chars)
+    //   - description: string (optional)
+    //   - type: string (required, 'user' or 'auto')
+    //   - targetDate: string (optional)
+    //   - completed: bool (required)
+    //   - completedAt: string (optional)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'settings', 'habits']) &&
+             data.uid == request.auth.uid &&
+             isValidEmail(data.email) &&
+             data.settings is map &&
+             data.habits is map;
+    }
+
+    function isValidDebt(data, userId) {
+      return data.keys().hasAll(['userId', 'creditorName', 'startingBalance', 'currentBalance', 'apr', 'minimumPayment']) &&
+             data.userId == userId &&
+             data.creditorName is string && data.creditorName.size() > 0 && data.creditorName.size() <= 100 &&
+             data.startingBalance is number && data.startingBalance >= 0 &&
+             data.currentBalance is number && data.currentBalance >= 0 &&
+             data.apr is number && data.apr >= 0 && data.apr <= 100 &&
+             data.minimumPayment is number && data.minimumPayment >= 0;
+    }
+
+    function isValidMilestone(data, userId) {
+      return data.keys().hasAll(['userId', 'title', 'type', 'completed']) &&
+             data.userId == userId &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 100 &&
+             data.type in ['user', 'auto'] &&
+             data.completed is bool;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if isOwner(userId) && isValidUser(request.resource.data);
+      
+      match /debts/{debtId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidDebt(request.resource.data, userId);
+        allow update: if isOwner(userId) && isValidDebt(request.resource.data, userId);
+        allow delete: if isOwner(userId);
+      }
+      
+      match /milestones/{milestoneId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidMilestone(request.resource.data, userId);
+        allow update: if isOwner(userId) && isValidMilestone(request.resource.data, userId);
+        allow delete: if isOwner(userId);
+      }
+    }
+    
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
