@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
-import { Plus, Settings, CheckCircle2, Circle, TrendingDown, Calendar, Award, DollarSign, Clock, ChevronRight } from 'lucide-react';
+import { Plus, Settings, CheckCircle2, TrendingDown, Calendar, Award, DollarSign, Clock, ChevronRight, Pencil } from 'lucide-react';
 import { useAuth } from './AuthContext';
 import { useDebt } from './DebtContext';
 import { formatCurrency, formatPercent, formatDate, cn } from '../lib/utils';
@@ -8,7 +8,7 @@ import { FINANCIAL_AFFIRMATIONS } from '../constants';
 import DebtChart from './DebtChart';
 import DebtDistributionChart from './DebtDistributionChart';
 
-export default function Dashboard({ onOpenMenu }: { onOpenMenu: () => void }) {
+export default function Dashboard({ onOpenMenu, onEditDebt }: { onOpenMenu: () => void, onEditDebt: (debt: any) => void }) {
   const { user, updateHabits } = useAuth();
   const { debts, stats } = useDebt();
   const [affirmation, setAffirmation] = useState('');
@@ -20,11 +20,6 @@ export default function Dashboard({ onOpenMenu }: { onOpenMenu: () => void }) {
     const randomAffirmation = FINANCIAL_AFFIRMATIONS[Math.floor(Math.random() * FINANCIAL_AFFIRMATIONS.length)];
     setAffirmation(randomAffirmation);
   }, []);
-
-  const toggleHabit = (habit: 'didntSpend' | 'reviewedBudget' | 'trackedExpenses') => {
-    if (!user) return;
-    updateHabits({ [habit]: !user.habits[habit] });
-  };
 
   const welcomeMessage = () => {
     const hour = new Date().getHours();
@@ -137,6 +132,7 @@ export default function Dashboard({ onOpenMenu }: { onOpenMenu: () => void }) {
                 debt={debt} 
                 index={index} 
                 isCurrentSnowball={debt.id === currentSnowballId}
+                onEdit={() => onEditDebt(debt)}
               />
             ))
           ) : (
@@ -144,31 +140,6 @@ export default function Dashboard({ onOpenMenu }: { onOpenMenu: () => void }) {
               <p className="text-gray-500">No debts tracked yet. Start your journey!</p>
             </div>
           )}
-        </div>
-      </section>
-
-      {/* Daily Habit Checkboxes */}
-      <section className="bg-black dark:bg-white text-white dark:text-black p-8 rounded-2xl flex flex-col md:flex-row justify-between items-center gap-8">
-        <div className="space-y-1 text-center md:text-left">
-          <h3 className="text-xl font-medium">Daily Habits</h3>
-          <p className="text-gray-400 dark:text-gray-500 text-sm">Consistency is the key to financial freedom.</p>
-        </div>
-        <div className="flex flex-wrap justify-center gap-6">
-          <HabitToggle 
-            label="Didn't Spend" 
-            checked={user?.habits.didntSpend || false} 
-            onChange={() => toggleHabit('didntSpend')} 
-          />
-          <HabitToggle 
-            label="Reviewed Budget" 
-            checked={user?.habits.reviewedBudget || false} 
-            onChange={() => toggleHabit('reviewedBudget')} 
-          />
-          <HabitToggle 
-            label="Tracked Expenses" 
-            checked={user?.habits.trackedExpenses || false} 
-            onChange={() => toggleHabit('trackedExpenses')} 
-          />
         </div>
       </section>
     </div>
@@ -187,7 +158,7 @@ function StatCard({ label, value, icon, color }: { label: string, value: string,
   );
 }
 
-function DebtRow({ debt, index, isCurrentSnowball }: { debt: any, index: number, isCurrentSnowball?: boolean }) {
+function DebtRow({ debt, index, isCurrentSnowball, onEdit }: { debt: any, index: number, isCurrentSnowball?: boolean, onEdit: () => void }) {
   const { user } = useAuth();
   const { logPayment } = useDebt();
   const [isLoggingPayment, setIsLoggingPayment] = useState(false);
@@ -294,13 +265,22 @@ function DebtRow({ debt, index, isCurrentSnowball }: { debt: any, index: number,
               Done
             </motion.div>
           ) : (
-            <button 
-              onClick={() => setIsLoggingPayment(true)}
-              className="px-3 py-1.5 bg-gray-50 dark:bg-gray-800 hover:bg-black dark:hover:bg-white text-black dark:text-white hover:text-white dark:hover:text-black rounded-lg transition-all duration-200 border border-gray-100 dark:border-gray-700 flex items-center gap-1.5"
-            >
-              <DollarSign className="w-3 h-3" />
-              <span className="text-[10px] font-mono uppercase font-bold">Log</span>
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button 
+                onClick={onEdit}
+                className="px-3 py-1.5 bg-gray-50 dark:bg-gray-800 hover:bg-black dark:hover:bg-white text-black dark:text-white hover:text-white dark:hover:text-black rounded-lg transition-all duration-200 border border-gray-100 dark:border-gray-700 flex items-center gap-1.5"
+              >
+                <Pencil className="w-3 h-3" />
+                <span className="text-[10px] font-mono uppercase font-bold">Edit</span>
+              </button>
+              <button 
+                onClick={() => setIsLoggingPayment(true)}
+                className="px-3 py-1.5 bg-gray-50 dark:bg-gray-800 hover:bg-black dark:hover:bg-white text-black dark:text-white hover:text-white dark:hover:text-black rounded-lg transition-all duration-200 border border-gray-100 dark:border-gray-700 flex items-center gap-1.5"
+              >
+                <DollarSign className="w-3 h-3" />
+                <span className="text-[10px] font-mono uppercase font-bold">Log</span>
+              </button>
+            </div>
           )}
         </div>
       </div>
@@ -308,20 +288,3 @@ function DebtRow({ debt, index, isCurrentSnowball }: { debt: any, index: number,
   );
 }
 
-function HabitToggle({ label, checked, onChange }: { label: string, checked: boolean, onChange: () => void }) {
-  return (
-    <button 
-      onClick={onChange}
-      className="flex items-center gap-3 group cursor-pointer"
-    >
-      {checked ? (
-        <CheckCircle2 className="w-6 h-6 text-green-500" />
-      ) : (
-        <Circle className="w-6 h-6 text-gray-600 dark:text-gray-400 group-hover:text-white dark:group-hover:text-black transition-colors" />
-      )}
-      <span className={cn("text-sm transition-colors", checked ? "text-white dark:text-black" : "text-gray-400 dark:text-gray-500")}>
-        {label}
-      </span>
-    </button>
-  );
-}

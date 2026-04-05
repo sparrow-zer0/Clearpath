@@ -8,7 +8,7 @@ import { formatCurrency, cn } from '../lib/utils';
 import { DebtCategory, Debt } from '../types';
 import { calculateIndividualMonths } from '../services/calculationEngine';
 
-export default function Menu({ isOpen, onClose }: { isOpen: boolean, onClose: () => void }) {
+export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: boolean, onClose: () => void, initialDebtToEdit?: any }) {
   const { user, logout, updateSettings } = useAuth();
   const { debts, milestones, addDebt, updateDebt, deleteDebt, addMilestone, deleteMilestone, updateMilestone, moveDebt } = useDebt();
   const { theme, toggleTheme } = useTheme();
@@ -16,6 +16,13 @@ export default function Menu({ isOpen, onClose }: { isOpen: boolean, onClose: ()
   const [editingMilestoneId, setEditingMilestoneId] = useState<string | null>(null);
   const [editingDebtId, setEditingDebtId] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (initialDebtToEdit && isOpen) {
+      setActiveTab('creditors');
+      startEditingDebt(initialDebtToEdit);
+    }
+  }, [initialDebtToEdit, isOpen]);
 
   const [calculatorInput, setCalculatorInput] = useState({
     balance: '',
@@ -234,19 +241,6 @@ export default function Menu({ isOpen, onClose }: { isOpen: boolean, onClose: ()
                       </select>
                     </div>
                     <div className="space-y-2">
-                      <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">Starting Balance</label>
-                      <input 
-                        required
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        value={newDebt.startingBalance}
-                        onChange={e => setNewDebt({ ...newDebt, startingBalance: e.target.value })}
-                        className="w-full bg-white dark:bg-black border border-gray-200 dark:border-gray-800 p-3 rounded-xl focus:outline-none focus:border-black dark:focus:border-white"
-                        placeholder="0.00"
-                      />
-                    </div>
-                    <div className="space-y-2">
                       <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">Current Balance</label>
                       <input 
                         required
@@ -282,6 +276,19 @@ export default function Menu({ isOpen, onClose }: { isOpen: boolean, onClose: ()
                         step="0.01"
                         value={newDebt.minimumPayment}
                         onChange={e => setNewDebt({ ...newDebt, minimumPayment: e.target.value })}
+                        className="w-full bg-white dark:bg-black border border-gray-200 dark:border-gray-800 p-3 rounded-xl focus:outline-none focus:border-black dark:focus:border-white"
+                        placeholder="0.00"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">Starting Balance</label>
+                      <input 
+                        required
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={newDebt.startingBalance}
+                        onChange={e => setNewDebt({ ...newDebt, startingBalance: e.target.value })}
                         className="w-full bg-white dark:bg-black border border-gray-200 dark:border-gray-800 p-3 rounded-xl focus:outline-none focus:border-black dark:focus:border-white"
                         placeholder="0.00"
                       />

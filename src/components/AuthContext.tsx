@@ -24,9 +24,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const userDocRef = doc(db, 'users', firebaseUser.uid);
         
         // Real-time listener for user profile
-        const unsubUser = onSnapshot(userDocRef, (docSnap) => {
+        const unsubUser = onSnapshot(userDocRef, async (docSnap) => {
           if (docSnap.exists()) {
-            setUser(docSnap.data() as UserProfile);
+            const userData = docSnap.data() as UserProfile;
+            const today = new Date().toISOString().split('T')[0];
+            
+            // Check if we need to reset habits for a new day
+            if (userData.habits.lastChecked !== today) {
+              const resetHabits = {
+                ...DEFAULT_HABITS,
+                lastChecked: today
+              };
+              await setDoc(userDocRef, { habits: resetHabits }, { merge: true });
+              // The snapshot listener will fire again with the reset data
+            } else {
+              setUser(userData);
+            }
           } else {
             // Initialize new user
             const newUser: UserProfile = {
@@ -34,9 +47,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               email: firebaseUser.email || '',
               displayName: firebaseUser.displayName || '',
               settings: DEFAULT_SETTINGS,
-              habits: DEFAULT_HABITS,
+              habits: { ...DEFAULT_HABITS, lastChecked: new Date().toISOString().split('T')[0] },
             };
-            setDoc(userDocRef, newUser);
+            await setDoc(userDocRef, newUser);
             setUser(newUser);
           }
           setLoading(false);
@@ -80,7 +93,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const updateHabits = async (newHabits: Partial<DailyHabits>) => {
     if (!user) return;
     const userDocRef = doc(db, 'users', user.uid);
-    await setDoc(userDocRef, { habits: { ...user.habits, ...newHabits } }, { merge: true });
+    const today = new Date().toISOString().split('T')[0];
+    const updatedHabits = { ...user.habits, ...newHabits, lastChecked: today };
+    
+    // Update main user doc for today's state
+    await setDoc(userDocRef, { habits: updatedHabits }, { merge: true });
+    
+    // Log to history subcollection
+    const historyDocRef = doc(db, 'users', user.uid, 'habitHistory', today);
+    await setDoc(historyDocRef, {
+      date: today,
+      ...updatedHabits
+    });
   };
 
   return (

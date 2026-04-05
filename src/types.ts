@@ -7,7 +7,15 @@ export interface UserSettings {
 }
 
 export interface DailyHabits {
-  lastChecked: string; // ISO date string
+  lastChecked: string; // YYYY-MM-DD
+  didntSpend: boolean;
+  reviewedBudget: boolean;
+  trackedExpenses: boolean;
+}
+
+export interface HabitLog {
+  id: string;
+  date: string; // YYYY-MM-DD
   didntSpend: boolean;
   reviewedBudget: boolean;
   trackedExpenses: boolean;
