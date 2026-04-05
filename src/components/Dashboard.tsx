@@ -13,7 +13,7 @@ export default function Dashboard({ onOpenMenu }: { onOpenMenu: () => void }) {
   const { debts, stats } = useDebt();
   const [affirmation, setAffirmation] = useState('');
 
-  const sortedDebts = [...debts].sort((a, b) => a.currentBalance - b.currentBalance);
+  const sortedDebts = [...debts].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   const currentSnowballId = sortedDebts.length > 0 ? sortedDebts[0].id : null;
 
   useEffect(() => {
@@ -46,12 +46,6 @@ export default function Dashboard({ onOpenMenu }: { onOpenMenu: () => void }) {
               {welcomeMessage()}, {user?.displayName?.split(' ')[0] || 'Friend'}
             </h1>
           </div>
-          <button 
-            onClick={onOpenMenu}
-            className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors"
-          >
-            <Settings className="w-6 h-6 text-black dark:text-white" />
-          </button>
         </div>
         <motion.p 
           initial={{ opacity: 0, y: 10 }}
@@ -195,7 +189,25 @@ function StatCard({ label, value, icon, color }: { label: string, value: string,
 
 function DebtRow({ debt, index, isCurrentSnowball }: { debt: any, index: number, isCurrentSnowball?: boolean }) {
   const { user } = useAuth();
+  const { logPayment } = useDebt();
+  const [isLoggingPayment, setIsLoggingPayment] = useState(false);
+  const [paymentAmount, setPaymentAmount] = useState(debt.minimumPayment.toString());
+  const [isSuccess, setIsSuccess] = useState(false);
+
   const progress = (debt.startingBalance - debt.currentBalance) / debt.startingBalance * 100;
+  
+  const handleLogPayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const amount = parseFloat(paymentAmount);
+    if (isNaN(amount) || amount <= 0) return;
+
+    await logPayment(debt.id, amount);
+    setIsSuccess(true);
+    setTimeout(() => {
+      setIsSuccess(false);
+      setIsLoggingPayment(false);
+    }, 2000);
+  };
   
   // Colors for debt info as requested
   const colors = ['text-blue-500', 'text-purple-500', 'text-pink-500', 'text-orange-500', 'text-green-500'];
@@ -214,50 +226,83 @@ function DebtRow({ debt, index, isCurrentSnowball }: { debt: any, index: number,
         borderColor: isCurrentSnowball ? { duration: 2, repeat: Infinity, ease: "easeInOut" } : undefined
       }}
       className={cn(
-        "group p-6 bg-white dark:bg-gray-900 border rounded-2xl transition-all relative overflow-hidden",
+        "group p-4 bg-white dark:bg-gray-900 border rounded-xl transition-all relative overflow-hidden",
         isCurrentSnowball 
           ? "border-blue-500/50 shadow-lg shadow-blue-500/5 ring-1 ring-blue-500/20" 
           : "border-gray-100 dark:border-gray-800 hover:border-black dark:hover:border-white"
       )}
     >
       {isCurrentSnowball && (
-        <div className="absolute top-0 right-0 bg-blue-500 text-white text-[10px] font-mono px-3 py-1 rounded-bl-xl uppercase tracking-widest flex items-center gap-1">
-          <TrendingDown className="w-3 h-3" />
-          Current Snowball
+        <div className="absolute top-0 right-0 bg-blue-500 text-white text-[10px] font-mono px-2 py-0.5 rounded-bl-lg uppercase tracking-widest flex items-center gap-1 z-10">
+          <TrendingDown className="w-2.5 h-2.5" />
+          Snowball
         </div>
       )}
-      <div className="flex flex-col md:flex-row justify-between gap-6">
-        <div className="space-y-1">
-          <h4 className="text-lg font-medium text-black dark:text-white">{debt.creditorName}</h4>
-          <div className="flex gap-4 text-sm font-mono">
-            <span className={colorClass}>{formatCurrency(debt.currentBalance, user?.settings.currency, user?.settings.locale)}</span>
-            <span className="text-gray-400">/</span>
-            <span className="text-gray-500">{formatCurrency(debt.startingBalance, user?.settings.currency, user?.settings.locale)}</span>
+
+      <div className="flex justify-between items-start mb-3">
+        <div className="space-y-0.5">
+          <h4 className="text-base font-medium text-black dark:text-white leading-tight">{debt.creditorName}</h4>
+          <div className="flex items-center gap-2 text-xs font-mono text-gray-500 uppercase tracking-tight">
+            <span>{debt.apr}% APR</span>
+            <span className="opacity-30">•</span>
+            <span>{formatCurrency(debt.minimumPayment, user?.settings.currency, user?.settings.locale)} Min</span>
           </div>
         </div>
-        
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-8 text-right">
-          <div>
-            <p className="text-xs font-mono text-gray-500 uppercase tracking-widest">APR</p>
-            <p className="font-medium">{debt.apr}%</p>
-          </div>
-          <div>
-            <p className="text-xs font-mono text-gray-500 uppercase tracking-widest">Min Pay</p>
-            <p className="font-medium">{formatCurrency(debt.minimumPayment, user?.settings.currency, user?.settings.locale)}</p>
-          </div>
-          <div className="hidden md:block">
-            <p className="text-xs font-mono text-gray-500 uppercase tracking-widest">Progress</p>
-            <p className="font-medium">{formatPercent(progress)}</p>
-          </div>
+        <div className="text-right">
+          <p className={cn("text-base font-bold font-mono leading-tight", colorClass)}>
+            {formatCurrency(debt.currentBalance, user?.settings.currency, user?.settings.locale)}
+          </p>
+          <p className="text-xs text-gray-400 font-mono uppercase tracking-tighter">
+            of {formatCurrency(debt.startingBalance, user?.settings.currency, user?.settings.locale)}
+          </p>
         </div>
       </div>
-      
-      <div className="mt-6 h-1 w-full bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden">
-        <motion.div 
-          initial={{ width: 0 }}
-          animate={{ width: `${progress}%` }}
-          className={cn("h-full", colorClass.replace('text-', 'bg-'))}
-        />
+
+      <div className="flex items-center gap-4">
+        <div className="flex-1 h-1 bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden">
+          <motion.div 
+            initial={{ width: 0 }}
+            animate={{ width: `${progress}%` }}
+            className={cn("h-full", colorClass.replace('text-', 'bg-'))}
+          />
+        </div>
+        
+        <div className="flex-shrink-0 min-h-[32px] flex items-center">
+          {isLoggingPayment ? (
+            <form onSubmit={handleLogPayment} className="flex items-center gap-1.5 bg-gray-50 dark:bg-black px-2 py-1 rounded-lg border border-gray-100 dark:border-gray-800">
+              <input 
+                autoFocus
+                type="number"
+                step="0.01"
+                value={paymentAmount}
+                onChange={e => setPaymentAmount(e.target.value)}
+                className="w-16 bg-transparent border-none p-0 text-xs focus:ring-0 font-mono"
+                placeholder="0.00"
+              />
+              <div className="flex gap-1.5 border-l border-gray-200 dark:border-gray-800 pl-1.5">
+                <button type="submit" className="text-[10px] font-mono text-blue-500 uppercase font-bold hover:text-blue-600">Pay</button>
+                <button type="button" onClick={() => setIsLoggingPayment(false)} className="text-[10px] font-mono text-gray-400 uppercase hover:text-gray-500">Esc</button>
+              </div>
+            </form>
+          ) : isSuccess ? (
+            <motion.div 
+              initial={{ scale: 0.8, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              className="flex items-center gap-1 text-green-500 text-xs font-mono uppercase font-bold"
+            >
+              <CheckCircle2 className="w-3 h-3" />
+              Done
+            </motion.div>
+          ) : (
+            <button 
+              onClick={() => setIsLoggingPayment(true)}
+              className="px-3 py-1.5 bg-gray-50 dark:bg-gray-800 hover:bg-black dark:hover:bg-white text-black dark:text-white hover:text-white dark:hover:text-black rounded-lg transition-all duration-200 border border-gray-100 dark:border-gray-700 flex items-center gap-1.5"
+            >
+              <DollarSign className="w-3 h-3" />
+              <span className="text-[10px] font-mono uppercase font-bold">Log</span>
+            </button>
+          )}
+        </div>
       </div>
     </motion.div>
   );

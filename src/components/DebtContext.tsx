@@ -10,6 +10,8 @@ interface DebtContextType {
   stats: AggregateStats;
   addDebt: (debt: Omit<Debt, 'id' | 'userId' | 'createdAt'>) => Promise<void>;
   updateDebt: (id: string, debt: Partial<Debt>) => Promise<void>;
+  logPayment: (id: string, amount: number) => Promise<void>;
+  moveDebt: (id: string, direction: 'up' | 'down') => Promise<void>;
   deleteDebt: (id: string) => Promise<void>;
   addMilestone: (milestone: Omit<Milestone, 'id' | 'userId' | 'completed' | 'completedAt'>) => Promise<void>;
   updateMilestone: (id: string, milestone: Partial<Milestone>) => Promise<void>;
@@ -84,6 +86,34 @@ export function DebtProvider({ children }: { children: React.ReactNode }) {
     await updateDoc(debtRef, debt);
   };
 
+  const logPayment = async (id: string, amount: number) => {
+    if (!user) return;
+    const debt = debts.find(d => d.id === id);
+    if (!debt) return;
+
+    const newBalance = Math.max(0, debt.currentBalance - amount);
+    const debtRef = doc(db, 'users', user.uid, 'debts', id);
+    await updateDoc(debtRef, { currentBalance: newBalance });
+  };
+
+  const moveDebt = async (id: string, direction: 'up' | 'down') => {
+    if (!user) return;
+    const index = debts.findIndex(d => d.id === id);
+    if (index === -1) return;
+    if (direction === 'up' && index === 0) return;
+    if (direction === 'down' && index === debts.length - 1) return;
+
+    const newIndex = direction === 'up' ? index - 1 : index + 1;
+    const otherDebt = debts[newIndex];
+    const currentDebt = debts[index];
+
+    const batch = [
+      updateDoc(doc(db, 'users', user.uid, 'debts', currentDebt.id), { order: newIndex }),
+      updateDoc(doc(db, 'users', user.uid, 'debts', otherDebt.id), { order: index })
+    ];
+    await Promise.all(batch);
+  };
+
   const deleteDebt = async (id: string) => {
     if (!user) return;
     const debtRef = doc(db, 'users', user.uid, 'debts', id);
@@ -113,7 +143,7 @@ export function DebtProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <DebtContext.Provider value={{ debts, milestones, stats, addDebt, updateDebt, deleteDebt, addMilestone, updateMilestone, deleteMilestone }}>
+    <DebtContext.Provider value={{ debts, milestones, stats, addDebt, updateDebt, logPayment, moveDebt, deleteDebt, addMilestone, updateMilestone, deleteMilestone }}>
       {children}
     </DebtContext.Provider>
   );

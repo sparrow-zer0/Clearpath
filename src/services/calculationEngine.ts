@@ -49,8 +49,8 @@ export function calculateSnowballStats(
     color: CATEGORY_COLORS[category] || CATEGORY_COLORS.other,
   })).sort((a, b) => b.value - a.value);
 
-  // Sort debts by balance (Snowball Method: smallest to largest)
-  const sortedDebts = [...debts].sort((a, b) => a.currentBalance - b.currentBalance);
+  // Sort debts by user-defined order (Snowball Method: smallest to largest by default, or manual)
+  const sortedDebts = [...debts].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
   let totalDebt = 0;
   let totalStartingBalance = 0;
