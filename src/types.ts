@@ -13,12 +13,23 @@ export interface DailyHabits {
   trackedExpenses: boolean;
 }
 
+export interface MonthlyHabits {
+  lastChecked: string; // YYYY-MM
+  addedToSavings: boolean;
+  reviewedGoals: boolean;
+  prioritizedMealPrep: boolean;
+  cancelledSubscriptions: boolean;
+  emergencyFundContribution: boolean;
+  checkedBalanceTransfer: boolean;
+}
+
 export interface HabitLog {
   id: string;
   date: string; // YYYY-MM-DD
   didntSpend: boolean;
   reviewedBudget: boolean;
   trackedExpenses: boolean;
+  monthlyHabits?: Partial<MonthlyHabits>;
 }
 
 export interface UserProfile {
@@ -27,6 +38,7 @@ export interface UserProfile {
   displayName?: string;
   settings: UserSettings;
   habits: DailyHabits;
+  monthlyHabits: MonthlyHabits;
 }
 
 export type DebtCategory = 'credit_card' | 'student_loan' | 'mortgage' | 'auto_loan' | 'personal_loan' | 'medical' | 'other';

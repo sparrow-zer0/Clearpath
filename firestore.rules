@@ -38,6 +38,15 @@ service cloud.firestore {
     //   - completed: bool (required)
     //   - completedAt: string (optional)
     //
+    // Collection: users/{userId}/habitHistory
+    // Document ID: YYYY-MM-DD
+    // Fields:
+    //   - date: string (required, YYYY-MM-DD)
+    //   - lastChecked: string (required, YYYY-MM-DD)
+    //   - didntSpend: bool (required)
+    //   - reviewedBudget: bool (required)
+    //   - trackedExpenses: bool (required)
+    //
     // ===============================================================
 
     // ===============================================================
@@ -56,12 +65,34 @@ service cloud.firestore {
       return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
     }
 
+    function isValidMonthlyHabits(data) {
+      return data.keys().hasAll(['lastChecked', 'addedToSavings', 'reviewedGoals', 'prioritizedMealPrep', 'cancelledSubscriptions', 'emergencyFundContribution', 'checkedBalanceTransfer']) &&
+             data.lastChecked is string &&
+             data.addedToSavings is bool &&
+             data.reviewedGoals is bool &&
+             data.prioritizedMealPrep is bool &&
+             data.cancelledSubscriptions is bool &&
+             data.emergencyFundContribution is bool &&
+             data.checkedBalanceTransfer is bool;
+    }
+
     function isValidUser(data) {
-      return data.keys().hasAll(['uid', 'email', 'settings', 'habits']) &&
+      return data.keys().hasAll(['uid', 'email', 'settings', 'habits', 'monthlyHabits']) &&
              data.uid == request.auth.uid &&
              isValidEmail(data.email) &&
              data.settings is map &&
-             data.habits is map;
+             data.habits is map &&
+             isValidMonthlyHabits(data.monthlyHabits);
+    }
+
+    function isValidHabitLog(data) {
+      return data.keys().hasAll(['date', 'lastChecked', 'didntSpend', 'reviewedBudget', 'trackedExpenses']) &&
+             data.date is string && data.date.matches("^\\d{4}-\\d{2}-\\d{2}$") &&
+             data.lastChecked is string &&
+             data.didntSpend is bool &&
+             data.reviewedBudget is bool &&
+             data.trackedExpenses is bool &&
+             (!('monthlyHabits' in data) || isValidMonthlyHabits(data.monthlyHabits));
     }
 
     function isValidDebt(data, userId) {
@@ -104,6 +135,12 @@ service cloud.firestore {
         allow create: if isOwner(userId) && isValidMilestone(request.resource.data, userId);
         allow update: if isOwner(userId) && isValidMilestone(request.resource.data, userId);
         allow delete: if isOwner(userId);
+      }
+
+      match /habitHistory/{date} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidHabitLog(request.resource.data);
+        allow update: if isOwner(userId) && isValidHabitLog(request.resource.data);
       }
     }
     

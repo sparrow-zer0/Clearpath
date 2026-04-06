@@ -3,11 +3,11 @@ import { motion } from 'motion/react';
 import { CheckCircle2, Circle, Calendar as CalendarIcon, ChevronLeft, ChevronRight, Info } from 'lucide-react';
 import { useAuth } from './AuthContext';
 import { db, collection, onSnapshot, query, orderBy } from '../firebase';
-import { HabitLog } from '../types';
+import { HabitLog, MonthlyHabits } from '../types';
 import { cn } from '../lib/utils';
 
 export default function FinancialHabits() {
-  const { user, updateHabits } = useAuth();
+  const { user, updateHabits, updateMonthlyHabits } = useAuth();
   const [history, setHistory] = useState<HabitLog[]>([]);
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
@@ -34,6 +34,11 @@ export default function FinancialHabits() {
     updateHabits({ [habit]: !user.habits[habit] });
   };
 
+  const toggleMonthlyHabit = (habit: keyof Omit<MonthlyHabits, 'lastChecked'>) => {
+    if (!user) return;
+    updateMonthlyHabits({ [habit]: !user.monthlyHabits[habit] });
+  };
+
   const getDaysInMonth = (date: Date) => {
     const year = date.getFullYear();
     const month = date.getMonth();
@@ -56,6 +61,15 @@ export default function FinancialHabits() {
 
   const selectedLog = selectedDate ? history.find(h => h.date === selectedDate) : null;
 
+  const monthlyHabitsList = [
+    { key: 'addedToSavings' as const, label: 'Added money to savings' },
+    { key: 'reviewedGoals' as const, label: 'Reviewed financial goals' },
+    { key: 'prioritizedMealPrep' as const, label: 'Prioritized meal prep' },
+    { key: 'cancelledSubscriptions' as const, label: 'Cancelled unused subscriptions' },
+    { key: 'emergencyFundContribution' as const, label: 'Emergency fund contribution' },
+    { key: 'checkedBalanceTransfer' as const, label: 'Checked balance transfer opportunities' },
+  ];
+
   return (
     <div className="max-w-4xl mx-auto px-4 py-12 space-y-12">
       <section className="space-y-4 text-center md:text-left">
@@ -65,30 +79,51 @@ export default function FinancialHabits() {
         </p>
       </section>
 
-      {/* Daily Toggle Section */}
-      <section className="bg-black dark:bg-white text-white dark:text-black p-8 rounded-3xl shadow-2xl space-y-8">
-        <div className="space-y-1">
-          <h3 className="text-2xl font-medium">Daily Check-in</h3>
-          <p className="text-gray-400 dark:text-gray-500 text-sm">Log your progress for today: {new Date().toLocaleDateString()}</p>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <HabitToggle 
-            label="Didn't Spend" 
-            checked={user?.habits.didntSpend || false} 
-            onChange={() => toggleHabit('didntSpend')} 
-          />
-          <HabitToggle 
-            label="Reviewed Budget" 
-            checked={user?.habits.reviewedBudget || false} 
-            onChange={() => toggleHabit('reviewedBudget')} 
-          />
-          <HabitToggle 
-            label="Tracked Expenses" 
-            checked={user?.habits.trackedExpenses || false} 
-            onChange={() => toggleHabit('trackedExpenses')} 
-          />
-        </div>
-      </section>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+        {/* Daily Toggle Section */}
+        <section className="bg-black dark:bg-white text-white dark:text-black p-8 rounded-3xl shadow-2xl space-y-8">
+          <div className="space-y-1">
+            <h3 className="text-2xl font-medium">Daily Check-in</h3>
+            <p className="text-gray-400 dark:text-gray-500 text-sm">Log your progress for today: {new Date().toLocaleDateString()}</p>
+          </div>
+          <div className="space-y-4">
+            <HabitToggle 
+              label="Didn't Spend" 
+              checked={user?.habits.didntSpend || false} 
+              onChange={() => toggleHabit('didntSpend')} 
+            />
+            <HabitToggle 
+              label="Reviewed Budget" 
+              checked={user?.habits.reviewedBudget || false} 
+              onChange={() => toggleHabit('reviewedBudget')} 
+            />
+            <HabitToggle 
+              label="Tracked Expenses" 
+              checked={user?.habits.trackedExpenses || false} 
+              onChange={() => toggleHabit('trackedExpenses')} 
+            />
+          </div>
+        </section>
+
+        {/* Monthly Habits Section */}
+        <section className="bg-gray-100 dark:bg-gray-900 p-8 rounded-3xl space-y-8">
+          <div className="space-y-1">
+            <h3 className="text-2xl font-medium">Monthly Goals</h3>
+            <p className="text-gray-500 text-sm">Long-term habits for financial health.</p>
+          </div>
+          <div className="space-y-3">
+            {monthlyHabitsList.map(({ key, label }) => (
+              <HabitToggle 
+                key={key}
+                label={label} 
+                checked={user?.monthlyHabits?.[key] || false} 
+                onChange={() => toggleMonthlyHabit(key)}
+                small
+              />
+            ))}
+          </div>
+        </section>
+      </div>
 
       {/* Calendar Section */}
       <section className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -120,7 +155,9 @@ export default function FinancialHabits() {
             {padding.map(i => <div key={`pad-${i}`} />)}
             {days.map(day => {
               const log = getHabitForDate(day);
-              const completedCount = log ? [log.didntSpend, log.reviewedBudget, log.trackedExpenses].filter(Boolean).length : 0;
+              const dailyCount = log ? [log.didntSpend, log.reviewedBudget, log.trackedExpenses].filter(Boolean).length : 0;
+              const monthlyCount = log?.monthlyHabits ? Object.values(log.monthlyHabits).filter(v => v === true).length : 0;
+              
               const dateStr = `${currentMonth.getFullYear()}-${String(currentMonth.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
               const isToday = new Date().toISOString().split('T')[0] === dateStr;
 
@@ -130,22 +167,27 @@ export default function FinancialHabits() {
                   onClick={() => setSelectedDate(dateStr)}
                   className={cn(
                     "aspect-square rounded-xl flex flex-col items-center justify-center gap-1 transition-all relative group",
-                    completedCount === 3 ? "bg-green-500 text-white" :
-                    completedCount === 2 ? "bg-green-400 text-white" :
-                    completedCount === 1 ? "bg-green-200 dark:bg-green-900/40 text-green-700 dark:text-green-300" :
+                    dailyCount === 3 ? "bg-green-500 text-white" :
+                    dailyCount === 2 ? "bg-green-400 text-white" :
+                    dailyCount === 1 ? "bg-green-200 dark:bg-green-900/40 text-green-700 dark:text-green-300" :
                     "bg-gray-50 dark:bg-gray-800/50 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800",
                     isToday && "ring-2 ring-black dark:ring-white ring-offset-2 dark:ring-offset-black",
                     selectedDate === dateStr && "scale-110 z-10 shadow-lg"
                   )}
                 >
                   <span className="text-xs font-medium">{day}</span>
-                  {completedCount > 0 && (
-                    <div className="flex gap-0.5">
-                      {Array.from({ length: completedCount }).map((_, i) => (
-                        <div key={i} className="w-1 h-1 rounded-full bg-current opacity-60" />
-                      ))}
-                    </div>
-                  )}
+                  <div className="flex flex-col gap-0.5 items-center">
+                    {dailyCount > 0 && (
+                      <div className="flex gap-0.5">
+                        {Array.from({ length: dailyCount }).map((_, i) => (
+                          <div key={i} className="w-1 h-1 rounded-full bg-current opacity-60" />
+                        ))}
+                      </div>
+                    )}
+                    {monthlyCount > 0 && (
+                      <div className="w-1.5 h-0.5 rounded-full bg-blue-500 dark:bg-blue-400" />
+                    )}
+                  </div>
                 </button>
               );
             })}
@@ -161,12 +203,33 @@ export default function FinancialHabits() {
             <div className="space-y-6">
               <div className="space-y-1">
                 <p className="text-2xl font-medium">{new Date(selectedLog.date + 'T00:00:00').toLocaleDateString(undefined, { dateStyle: 'long' })}</p>
-                <p className="text-sm text-gray-500">You completed { [selectedLog.didntSpend, selectedLog.reviewedBudget, selectedLog.trackedExpenses].filter(Boolean).length } of 3 habits.</p>
+                <p className="text-sm text-gray-500">
+                  Daily: { [selectedLog.didntSpend, selectedLog.reviewedBudget, selectedLog.trackedExpenses].filter(Boolean).length } of 3
+                </p>
               </div>
-              <div className="space-y-3">
-                <HabitStatus label="Didn't Spend" completed={selectedLog.didntSpend} />
-                <HabitStatus label="Reviewed Budget" completed={selectedLog.reviewedBudget} />
-                <HabitStatus label="Tracked Expenses" completed={selectedLog.trackedExpenses} />
+              
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <p className="text-[10px] font-mono text-gray-400 uppercase tracking-widest">Daily Habits</p>
+                  <div className="space-y-2">
+                    <HabitStatus label="Didn't Spend" completed={selectedLog.didntSpend} />
+                    <HabitStatus label="Reviewed Budget" completed={selectedLog.reviewedBudget} />
+                    <HabitStatus label="Tracked Expenses" completed={selectedLog.trackedExpenses} />
+                  </div>
+                </div>
+
+                {selectedLog.monthlyHabits && Object.values(selectedLog.monthlyHabits).some(v => v === true) && (
+                  <div className="space-y-2">
+                    <p className="text-[10px] font-mono text-gray-400 uppercase tracking-widest">Monthly Goals Progress</p>
+                    <div className="space-y-2">
+                      {monthlyHabitsList.map(({ key, label }) => (
+                        selectedLog.monthlyHabits?.[key] && (
+                          <HabitStatus key={key} label={label} completed={true} />
+                        )
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           ) : (
@@ -181,18 +244,25 @@ export default function FinancialHabits() {
   );
 }
 
-function HabitToggle({ label, checked, onChange }: { label: string, checked: boolean, onChange: () => void }) {
+function HabitToggle({ label, checked, onChange, small }: { label: string, checked: boolean, onChange: () => void, small?: boolean }) {
   return (
     <button 
       onClick={onChange}
-      className="flex items-center gap-4 p-4 rounded-2xl bg-white/5 dark:bg-black/5 hover:bg-white/10 dark:hover:bg-black/10 transition-colors text-left group"
+      className={cn(
+        "flex items-center gap-4 rounded-2xl transition-all text-left group w-full",
+        small ? "p-3 bg-white dark:bg-black border border-gray-100 dark:border-gray-800" : "p-4 bg-white/5 dark:bg-black/5 hover:bg-white/10 dark:hover:bg-black/10"
+      )}
     >
       {checked ? (
-        <CheckCircle2 className="w-8 h-8 text-green-500" />
+        <CheckCircle2 className={cn("text-green-500 shrink-0", small ? "w-5 h-5" : "w-8 h-8")} />
       ) : (
-        <Circle className="w-8 h-8 text-gray-600 dark:text-gray-400 group-hover:text-white dark:group-hover:text-black transition-colors" />
+        <Circle className={cn("text-gray-600 dark:text-gray-400 group-hover:text-white dark:group-hover:text-black transition-colors shrink-0", small ? "w-5 h-5" : "w-8 h-8")} />
       )}
-      <span className={cn("text-lg font-medium transition-colors", checked ? "text-white dark:text-black" : "text-gray-400 dark:text-gray-500")}>
+      <span className={cn(
+        "font-medium transition-colors", 
+        checked ? (small ? "text-black dark:text-white" : "text-white dark:text-black") : "text-gray-400 dark:text-gray-500",
+        small ? "text-sm" : "text-lg"
+      )}>
         {label}
       </span>
     </button>

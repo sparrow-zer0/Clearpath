@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { auth, db, onAuthStateChanged, signInWithPopup, googleProvider, signOut, doc, getDoc, setDoc, onSnapshot } from '../firebase';
-import { UserProfile, UserSettings, DailyHabits } from '../types';
-import { DEFAULT_SETTINGS, DEFAULT_HABITS } from '../constants';
+import { UserProfile, UserSettings, DailyHabits, MonthlyHabits } from '../types';
+import { DEFAULT_SETTINGS, DEFAULT_HABITS, DEFAULT_MONTHLY_HABITS } from '../constants';
 
 interface AuthContextType {
   user: UserProfile | null;
@@ -10,6 +10,7 @@ interface AuthContextType {
   logout: () => Promise<void>;
   updateSettings: (settings: Partial<UserSettings>) => Promise<void>;
   updateHabits: (habits: Partial<DailyHabits>) => Promise<void>;
+  updateMonthlyHabits: (habits: Partial<MonthlyHabits>) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -28,26 +29,44 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (docSnap.exists()) {
             const userData = docSnap.data() as UserProfile;
             const today = new Date().toISOString().split('T')[0];
+            const currentMonth = today.slice(0, 7);
             
-            // Check if we need to reset habits for a new day
+            let needsUpdate = false;
+            const updatePayload: any = {};
+
+            // Check if we need to reset daily habits
             if (userData.habits.lastChecked !== today) {
-              const resetHabits = {
+              updatePayload.habits = {
                 ...DEFAULT_HABITS,
                 lastChecked: today
               };
-              await setDoc(userDocRef, { habits: resetHabits }, { merge: true });
-              // The snapshot listener will fire again with the reset data
+              needsUpdate = true;
+            }
+
+            // Check if we need to reset monthly habits
+            if (!userData.monthlyHabits || userData.monthlyHabits.lastChecked !== currentMonth) {
+              updatePayload.monthlyHabits = {
+                ...DEFAULT_MONTHLY_HABITS,
+                lastChecked: currentMonth
+              };
+              needsUpdate = true;
+            }
+
+            if (needsUpdate) {
+              await setDoc(userDocRef, updatePayload, { merge: true });
             } else {
               setUser(userData);
             }
           } else {
             // Initialize new user
+            const today = new Date().toISOString().split('T')[0];
             const newUser: UserProfile = {
               uid: firebaseUser.uid,
               email: firebaseUser.email || '',
               displayName: firebaseUser.displayName || '',
               settings: DEFAULT_SETTINGS,
-              habits: { ...DEFAULT_HABITS, lastChecked: new Date().toISOString().split('T')[0] },
+              habits: { ...DEFAULT_HABITS, lastChecked: today },
+              monthlyHabits: { ...DEFAULT_MONTHLY_HABITS, lastChecked: today.slice(0, 7) },
             };
             await setDoc(userDocRef, newUser);
             setUser(newUser);
@@ -103,12 +122,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const historyDocRef = doc(db, 'users', user.uid, 'habitHistory', today);
     await setDoc(historyDocRef, {
       date: today,
-      ...updatedHabits
-    });
+      ...updatedHabits,
+      monthlyHabits: user.monthlyHabits // Include current monthly state in log
+    }, { merge: true });
+  };
+
+  const updateMonthlyHabits = async (newHabits: Partial<MonthlyHabits>) => {
+    if (!user) return;
+    const userDocRef = doc(db, 'users', user.uid);
+    const today = new Date().toISOString().split('T')[0];
+    const currentMonth = today.slice(0, 7);
+    const updatedMonthlyHabits = { ...user.monthlyHabits, ...newHabits, lastChecked: currentMonth };
+    
+    await setDoc(userDocRef, { monthlyHabits: updatedMonthlyHabits }, { merge: true });
+
+    // Also update today's log to reflect the monthly habit completion
+    const historyDocRef = doc(db, 'users', user.uid, 'habitHistory', today);
+    await setDoc(historyDocRef, {
+      date: today,
+      ...user.habits,
+      monthlyHabits: updatedMonthlyHabits
+    }, { merge: true });
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, updateSettings, updateHabits }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, updateSettings, updateHabits, updateMonthlyHabits }}>
       {children}
     </AuthContext.Provider>
   );

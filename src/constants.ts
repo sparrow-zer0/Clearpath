@@ -55,6 +55,16 @@ export const DEFAULT_HABITS = {
   trackedExpenses: false
 };
 
+export const DEFAULT_MONTHLY_HABITS = {
+  lastChecked: new Date().toISOString().split('T')[0].slice(0, 7), // YYYY-MM
+  addedToSavings: false,
+  reviewedGoals: false,
+  prioritizedMealPrep: false,
+  cancelledSubscriptions: false,
+  emergencyFundContribution: false,
+  checkedBalanceTransfer: false
+};
+
 /*export const FINANCIAL_AFFIRMATIONS = [
   "I am in control of my finances and my future.",
   "Every dollar I pay off is a step toward freedom.",
