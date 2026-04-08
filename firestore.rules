@@ -76,13 +76,29 @@ service cloud.firestore {
              data.checkedBalanceTransfer is bool;
     }
 
+    function isValidBudget(data) {
+      return data.keys().hasAll(['monthlyIncome', 'housing', 'utilities', 'insurance', 'transportation', 'minimums', 'food', 'subscriptions', 'fun', 'emergencyFund', 'buffer']) &&
+             data.monthlyIncome is number &&
+             data.housing is number &&
+             data.utilities is number &&
+             data.insurance is number &&
+             data.transportation is number &&
+             data.minimums is number &&
+             data.food is number &&
+             data.subscriptions is number &&
+             data.fun is number &&
+             data.emergencyFund is number &&
+             data.buffer is number;
+    }
+
     function isValidUser(data) {
       return data.keys().hasAll(['uid', 'email', 'settings', 'habits', 'monthlyHabits']) &&
              data.uid == request.auth.uid &&
              isValidEmail(data.email) &&
              data.settings is map &&
              data.habits is map &&
-             isValidMonthlyHabits(data.monthlyHabits);
+             isValidMonthlyHabits(data.monthlyHabits) &&
+             (!('budget' in data) || isValidBudget(data.budget));
     }
 
     function isValidHabitLog(data) {

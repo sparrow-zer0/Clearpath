@@ -12,7 +12,7 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
   const { user, logout, updateSettings } = useAuth();
   const { debts, milestones, addDebt, updateDebt, deleteDebt, addMilestone, deleteMilestone, updateMilestone, moveDebt } = useDebt();
   const { theme, toggleTheme } = useTheme();
-  const [activeTab, setActiveTab] = useState<'creditors' | 'milestones' | 'settings' | 'calculator'>('creditors');
+  const [activeTab, setActiveTab] = useState<'creditors' | 'milestones' | 'settings'>('creditors');
   const [editingMilestoneId, setEditingMilestoneId] = useState<string | null>(null);
   const [editingDebtId, setEditingDebtId] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -23,12 +23,6 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
       startEditingDebt(initialDebtToEdit);
     }
   }, [initialDebtToEdit, isOpen]);
-
-  const [calculatorInput, setCalculatorInput] = useState({
-    balance: '',
-    apr: '',
-    minPayment: ''
-  });
 
   const [newDebt, setNewDebt] = useState({
     creditorName: '',
@@ -175,12 +169,6 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
                 onClick={() => setActiveTab('milestones')} 
                 icon={<Award className="w-4 h-4" />}
                 label="Milestones" 
-              />
-              <TabButton 
-                active={activeTab === 'calculator'} 
-                onClick={() => setActiveTab('calculator')} 
-                icon={<Calculator className="w-4 h-4" />}
-                label="Calculator" 
               />
               <TabButton 
                 active={activeTab === 'settings'} 
@@ -453,91 +441,6 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
                         </div>
                       </div>
                     ))}
-                  </div>
-                </div>
-              )}
-
-              {activeTab === 'calculator' && (
-                <div className="space-y-12">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
-                    <div className="space-y-6">
-                      <h3 className="text-sm font-mono text-gray-500 uppercase tracking-widest">Payoff Calculator</h3>
-                      <div className="space-y-4 bg-gray-50 dark:bg-gray-900 p-8 rounded-2xl">
-                        <div className="space-y-2">
-                          <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">Current Balance</label>
-                          <input 
-                            type="number"
-                            value={calculatorInput.balance}
-                            onChange={e => setCalculatorInput({ ...calculatorInput, balance: e.target.value })}
-                            className="w-full bg-white dark:bg-black border border-gray-200 dark:border-gray-800 p-3 rounded-xl focus:outline-none focus:border-black dark:focus:border-white"
-                            placeholder="0.00"
-                          />
-                        </div>
-                        <div className="space-y-2">
-                          <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">APR (%)</label>
-                          <input 
-                            type="number"
-                            value={calculatorInput.apr}
-                            onChange={e => setCalculatorInput({ ...calculatorInput, apr: e.target.value })}
-                            className="w-full bg-white dark:bg-black border border-gray-200 dark:border-gray-800 p-3 rounded-xl focus:outline-none focus:border-black dark:focus:border-white"
-                            placeholder="0.00"
-                          />
-                        </div>
-                        <div className="space-y-2">
-                          <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">Minimum Payment</label>
-                          <input 
-                            type="number"
-                            value={calculatorInput.minPayment}
-                            onChange={e => setCalculatorInput({ ...calculatorInput, minPayment: e.target.value })}
-                            className="w-full bg-white dark:bg-black border border-gray-200 dark:border-gray-800 p-3 rounded-xl focus:outline-none focus:border-black dark:focus:border-white"
-                            placeholder="0.00"
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col justify-center items-center p-8 bg-black dark:bg-white text-white dark:text-black rounded-2xl space-y-4 text-center">
-                      <h3 className="text-sm font-mono opacity-50 uppercase tracking-widest">Estimated Payoff</h3>
-                      {calculatorInput.balance && calculatorInput.apr && calculatorInput.minPayment ? (
-                        (() => {
-                          const months = calculateIndividualMonths({
-                            currentBalance: parseFloat(calculatorInput.balance),
-                            apr: parseFloat(calculatorInput.apr),
-                            minimumPayment: parseFloat(calculatorInput.minPayment),
-                          } as Debt, user?.settings.extraPayment || 0);
-
-                          if (months === Infinity) {
-                            return (
-                              <div className="space-y-2">
-                                <p className="text-4xl font-medium">Never</p>
-                                <p className="text-xs opacity-50">Minimum payment is too low to cover interest.</p>
-                              </div>
-                            );
-                          }
-
-                          const years = Math.floor(months / 12);
-                          const remainingMonths = months % 12;
-
-                          return (
-                            <div className="space-y-2">
-                              <p className="text-5xl font-medium">
-                                {months} <span className="text-xl opacity-50">months</span>
-                              </p>
-                              <p className="text-sm opacity-70">
-                                {years > 0 ? `${years} year${years > 1 ? 's' : ''}` : ''}
-                                {years > 0 && remainingMonths > 0 ? ' and ' : ''}
-                                {remainingMonths > 0 ? `${remainingMonths} month${remainingMonths > 1 ? 's' : ''}` : ''}
-                              </p>
-                              <p className="text-xs opacity-40 mt-4">
-                                Includes your ${user?.settings.extraPayment || 0} extra monthly payment.
-                              </p>
-                            </div>
-                          );
-                        })()
-                      ) : (
-                        <p className="text-gray-500 italic">Enter details to see projection</p>
-                      )}
-                    </div>
                   </div>
                 </div>
               )}

@@ -32,6 +32,20 @@ export interface HabitLog {
   monthlyHabits?: Partial<MonthlyHabits>;
 }
 
+export interface BudgetData {
+  monthlyIncome: number;
+  housing: number;
+  utilities: number;
+  insurance: number;
+  transportation: number;
+  minimums: number;
+  food: number;
+  subscriptions: number;
+  fun: number;
+  emergencyFund: number;
+  buffer: number;
+}
+
 export interface UserProfile {
   uid: string;
   email: string;
@@ -39,6 +53,7 @@ export interface UserProfile {
   settings: UserSettings;
   habits: DailyHabits;
   monthlyHabits: MonthlyHabits;
+  budget?: BudgetData;
 }
 
 export type DebtCategory = 'credit_card' | 'student_loan' | 'mortgage' | 'auto_loan' | 'personal_loan' | 'medical' | 'other';

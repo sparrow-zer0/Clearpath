@@ -56,8 +56,8 @@ export default function DebtChart() {
         >
           <defs>
             <linearGradient id="colorDebt" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#000000" stopOpacity={0.1} />
-              <stop offset="95%" stopColor="#000000" stopOpacity={0} />
+              <stop offset="5%" stopColor="#FF2E7E" stopOpacity={0.1} />
+              <stop offset="95%" stopColor="#FF2E7E" stopOpacity={0} />
             </linearGradient>
             <linearGradient id="colorInterest" x1="0" y1="0" x2="0" y2="1">
               <stop offset="5%" stopColor="#A855F7" stopOpacity={0.1} />
@@ -89,7 +89,7 @@ export default function DebtChart() {
             name="Remaining Debt"
             type="monotone"
             dataKey="remainingBalance"
-            stroke="#000000"
+            stroke="#FF2E7E"
             strokeWidth={2}
             fillOpacity={1}
             fill="url(#colorDebt)"

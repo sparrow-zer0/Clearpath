@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { auth, db, onAuthStateChanged, signInWithPopup, googleProvider, signOut, doc, getDoc, setDoc, onSnapshot } from '../firebase';
-import { UserProfile, UserSettings, DailyHabits, MonthlyHabits } from '../types';
-import { DEFAULT_SETTINGS, DEFAULT_HABITS, DEFAULT_MONTHLY_HABITS } from '../constants';
+import { UserProfile, UserSettings, DailyHabits, MonthlyHabits, BudgetData } from '../types';
+import { DEFAULT_SETTINGS, DEFAULT_HABITS, DEFAULT_MONTHLY_HABITS, DEFAULT_BUDGET } from '../constants';
 
 interface AuthContextType {
   user: UserProfile | null;
@@ -11,6 +11,7 @@ interface AuthContextType {
   updateSettings: (settings: Partial<UserSettings>) => Promise<void>;
   updateHabits: (habits: Partial<DailyHabits>) => Promise<void>;
   updateMonthlyHabits: (habits: Partial<MonthlyHabits>) => Promise<void>;
+  updateBudget: (budget: Partial<BudgetData>) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -145,8 +146,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }, { merge: true });
   };
 
+  const updateBudget = async (newBudget: Partial<BudgetData>) => {
+    if (!user) return;
+    const userDocRef = doc(db, 'users', user.uid);
+    await setDoc(userDocRef, { budget: { ...(user.budget || DEFAULT_BUDGET), ...newBudget } }, { merge: true });
+  };
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, updateSettings, updateHabits, updateMonthlyHabits }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, updateSettings, updateHabits, updateMonthlyHabits, updateBudget }}>
       {children}
     </AuthContext.Provider>
   );

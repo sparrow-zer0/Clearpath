@@ -5,15 +5,16 @@ import { DebtProvider } from './components/DebtContext';
 import Dashboard from './components/Dashboard';
 import DecisionLab from './components/DecisionLab';
 import FinancialHabits from './components/FinancialHabits';
+import EstimatedBudget from './components/EstimatedBudget';
 import Menu from './components/Menu';
 import Login from './components/Login';
-import { LayoutDashboard, Brain, Settings, CheckCircle2 } from 'lucide-react';
+import { LayoutDashboard, Brain, Settings, CheckCircle2, Calculator } from 'lucide-react';
 import { cn } from './lib/utils';
 
 function AppContent() {
   const { user, loading } = useAuth();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'decision-lab' | 'habits'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'decision-lab' | 'habits' | 'budget'>('dashboard');
   const [debtToEdit, setDebtToEdit] = useState<any>(null);
 
   const handleEditDebt = (debt: any) => {
@@ -74,6 +75,16 @@ function AppContent() {
               <CheckCircle2 className="w-4 h-4" />
               <span className="hidden sm:inline">Financial Habits</span>
             </button>
+            <button 
+              onClick={() => setActiveTab('budget')}
+              className={cn(
+                "flex items-center gap-2 text-xs md:text-sm font-mono uppercase tracking-widest transition-colors whitespace-nowrap",
+                activeTab === 'budget' ? "text-black dark:text-white font-bold" : "text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+              )}
+            >
+              <Calculator className="w-4 h-4" />
+              <span className="hidden sm:inline">Estimated Budget</span>
+            </button>
           </div>
           <button 
             onClick={() => setIsMenuOpen(true)}
@@ -89,8 +100,10 @@ function AppContent() {
           <Dashboard onOpenMenu={() => setIsMenuOpen(true)} onEditDebt={handleEditDebt} />
         ) : activeTab === 'decision-lab' ? (
           <DecisionLab />
-        ) : (
+        ) : activeTab === 'habits' ? (
           <FinancialHabits />
+        ) : (
+          <EstimatedBudget />
         )}
       </main>
 

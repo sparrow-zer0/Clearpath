@@ -65,6 +65,20 @@ export const DEFAULT_MONTHLY_HABITS = {
   checkedBalanceTransfer: false
 };
 
+export const DEFAULT_BUDGET = {
+  monthlyIncome: 0,
+  housing: 0,
+  utilities: 0,
+  insurance: 0,
+  transportation: 0,
+  minimums: 0,
+  food: 0,
+  subscriptions: 0,
+  fun: 0,
+  emergencyFund: 0,
+  buffer: 0
+};
+
 /*export const FINANCIAL_AFFIRMATIONS = [
   "I am in control of my finances and my future.",
   "Every dollar I pay off is a step toward freedom.",
