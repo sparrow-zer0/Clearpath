@@ -1,17 +1,17 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, CreditCard, Award, Settings, LogOut, Moon, Sun, Plus, Trash2, ChevronRight, Pencil, ChevronUp, ChevronDown, Calculator, CheckCircle2, Circle } from 'lucide-react';
+import { X, CreditCard, Award, Settings, LogOut, Moon, Sun, Plus, Trash2, ChevronRight, Pencil, ChevronUp, ChevronDown, Calculator, CheckCircle2, Circle, Monitor } from 'lucide-react';
 import { useAuth } from './AuthContext';
 import { useDebt } from './DebtContext';
 import { useTheme } from './ThemeContext';
-import { formatCurrency, cn } from '../lib/utils';
+import { formatCurrency, cn, sortMilestones } from '../lib/utils';
 import { DebtCategory, Debt } from '../types';
 import { calculateIndividualMonths } from '../services/calculationEngine';
 
 export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: boolean, onClose: () => void, initialDebtToEdit?: any }) {
   const { user, logout, updateSettings } = useAuth();
   const { debts, milestones, addDebt, updateDebt, deleteDebt, addMilestone, deleteMilestone, updateMilestone, moveDebt } = useDebt();
-  const { theme, toggleTheme } = useTheme();
+  const { theme, setTheme } = useTheme();
   const [activeTab, setActiveTab] = useState<'creditors' | 'milestones' | 'settings'>('creditors');
   const [editingMilestoneId, setEditingMilestoneId] = useState<string | null>(null);
   const [editingDebtId, setEditingDebtId] = useState<string | null>(null);
@@ -30,7 +30,9 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
     startingBalance: '',
     currentBalance: '',
     apr: '',
-    minimumPayment: ''
+    minimumPayment: '',
+    loanTermMonths: '',
+    originalLoanAmount: ''
   });
 
   const [newMilestone, setNewMilestone] = useState({
@@ -66,6 +68,8 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
       currentBalance,
       apr,
       minimumPayment,
+      loanTermMonths: newDebt.loanTermMonths ? parseInt(newDebt.loanTermMonths) : undefined,
+      originalLoanAmount: newDebt.originalLoanAmount ? parseFloat(newDebt.originalLoanAmount) : undefined,
     };
 
     if (editingDebtId) {
@@ -77,7 +81,7 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
         order: debts.length,
       });
     }
-    setNewDebt({ creditorName: '', category: 'credit_card', startingBalance: '', currentBalance: '', apr: '', minimumPayment: '' });
+    setNewDebt({ creditorName: '', category: 'credit_card', startingBalance: '', currentBalance: '', apr: '', minimumPayment: '', loanTermMonths: '', originalLoanAmount: '' });
   };
 
   const startEditingDebt = (debt: any) => {
@@ -89,7 +93,9 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
       startingBalance: debt.startingBalance.toString(),
       currentBalance: debt.currentBalance.toString(),
       apr: debt.apr.toString(),
-      minimumPayment: debt.minimumPayment.toString()
+      minimumPayment: debt.minimumPayment.toString(),
+      loanTermMonths: debt.loanTermMonths?.toString() || '',
+      originalLoanAmount: debt.originalLoanAmount?.toString() || ''
     });
     // Scroll to form
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -98,7 +104,7 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
   const cancelEditingDebt = () => {
     setEditingDebtId(null);
     setFormError(null);
-    setNewDebt({ creditorName: '', category: 'credit_card', startingBalance: '', currentBalance: '', apr: '', minimumPayment: '' });
+    setNewDebt({ creditorName: '', category: 'credit_card', startingBalance: '', currentBalance: '', apr: '', minimumPayment: '', loanTermMonths: '', originalLoanAmount: '' });
   };
 
   const handleMilestoneSubmit = async (e: React.FormEvent) => {
@@ -281,6 +287,29 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
                         placeholder="0.00"
                       />
                     </div>
+                    <div className="space-y-2">
+                      <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">Loan Term (Months)</label>
+                      <input 
+                        type="number"
+                        min="0"
+                        value={newDebt.loanTermMonths}
+                        onChange={e => setNewDebt({ ...newDebt, loanTermMonths: e.target.value })}
+                        className="w-full bg-white dark:bg-black border border-gray-200 dark:border-gray-800 p-3 rounded-xl focus:outline-none focus:border-black dark:focus:border-white"
+                        placeholder="e.g. 60"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">Original Loan Amount</label>
+                      <input 
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={newDebt.originalLoanAmount}
+                        onChange={e => setNewDebt({ ...newDebt, originalLoanAmount: e.target.value })}
+                        className="w-full bg-white dark:bg-black border border-gray-200 dark:border-gray-800 p-3 rounded-xl focus:outline-none focus:border-black dark:focus:border-white"
+                        placeholder="0.00"
+                      />
+                    </div>
                     <div className="flex items-end">
                       <button 
                         type="submit"
@@ -402,11 +431,11 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
 
                   <div className="space-y-4">
                     <h3 className="text-sm font-mono text-gray-500 uppercase tracking-widest">Manage Milestones</h3>
-                    {milestones.map(m => (
+                    {sortMilestones(milestones).map(m => (
                       <div key={m.id} className="flex justify-between items-center p-4 border border-gray-100 dark:border-gray-800 rounded-xl">
                         <div className="flex items-center gap-4 flex-1">
                           <button 
-                            onClick={() => updateMilestone(m.id, { completed: !m.completed, completedAt: !m.completed ? new Date().toISOString() : undefined })}
+                            onClick={() => updateMilestone(m.id, { completed: !m.completed, completedAt: !m.completed ? new Date().toISOString() : null as any })}
                             className={cn(
                               "p-1 rounded-full transition-colors",
                               m.completed ? "text-green-500 hover:bg-green-50 dark:hover:bg-green-900/20" : "text-gray-300 hover:text-gray-400"
@@ -417,7 +446,14 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
                           </button>
                           <div className="flex-1">
                             <p className={cn("font-medium", m.completed && "line-through text-gray-400")}>{m.title}</p>
-                            <p className="text-sm text-gray-500">{m.type === 'auto' ? 'Automatic' : 'User Goal'}</p>
+                            <p className="text-sm text-gray-500">
+                              {m.type === 'auto' ? 'Automatic' : 'User Goal'}
+                              {m.targetDate && !m.completed && (
+                                <span className="ml-2 text-xs font-mono text-purple-500">
+                                  • {m.type === 'auto' ? 'Est.' : 'Target'} {new Date(m.targetDate).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}
+                                </span>
+                              )}
+                            </p>
                             {m.description && <p className="text-xs text-gray-400 mt-1 line-clamp-1">{m.description}</p>}
                           </div>
                         </div>
@@ -451,12 +487,53 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
                     <div className="space-y-6">
                       <h3 className="text-sm font-mono text-gray-500 uppercase tracking-widest">Preferences</h3>
                       <div className="space-y-4">
-                        <SettingItem 
-                          label="Theme" 
-                          value={theme === 'light' ? 'Light Mode' : 'Dark Mode'} 
-                          onClick={toggleTheme}
-                          icon={theme === 'light' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-                        />
+                        <div className="space-y-2">
+                          <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">Theme</label>
+                          <div className="flex bg-gray-100 dark:bg-gray-800 p-1 rounded-xl">
+                            <button
+                              onClick={() => {
+                                setTheme('light');
+                                updateSettings({ theme: 'light' });
+                              }}
+                              className={cn(
+                                "flex-1 py-2 text-xs font-medium rounded-lg transition-all flex items-center justify-center gap-2",
+                                theme === 'light' 
+                                  ? "bg-white dark:bg-gray-700 shadow-sm text-black dark:text-white" 
+                                  : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+                              )}
+                            >
+                              <Sun className="w-3.5 h-3.5" /> Light
+                            </button>
+                            <button
+                              onClick={() => {
+                                setTheme('dark');
+                                updateSettings({ theme: 'dark' });
+                              }}
+                              className={cn(
+                                "flex-1 py-2 text-xs font-medium rounded-lg transition-all flex items-center justify-center gap-2",
+                                theme === 'dark' 
+                                  ? "bg-white dark:bg-gray-700 shadow-sm text-black dark:text-white" 
+                                  : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+                              )}
+                            >
+                              <Moon className="w-3.5 h-3.5" /> Dark
+                            </button>
+                            <button
+                              onClick={() => {
+                                setTheme('system');
+                                updateSettings({ theme: 'system' });
+                              }}
+                              className={cn(
+                                "flex-1 py-2 text-xs font-medium rounded-lg transition-all flex items-center justify-center gap-2",
+                                theme === 'system' 
+                                  ? "bg-white dark:bg-gray-700 shadow-sm text-black dark:text-white" 
+                                  : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+                              )}
+                            >
+                              <Monitor className="w-3.5 h-3.5" /> System
+                            </button>
+                          </div>
+                        </div>
                         <div className="space-y-2">
                           <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">Debt Payoff Strategy</label>
                           <div className="flex bg-gray-100 dark:bg-gray-800 p-1 rounded-xl">

@@ -2,9 +2,10 @@ export interface UserSettings {
   locale: string;
   language: string;
   currency: string;
-  theme: 'light' | 'dark';
+  theme: 'light' | 'dark' | 'system';
   extraPayment: number;
   payoffMethod: 'snowball' | 'avalanche';
+  onboardingCompleted?: boolean;
 }
 
 export interface DailyHabits {
@@ -33,6 +34,12 @@ export interface HabitLog {
   monthlyHabits?: Partial<MonthlyHabits>;
 }
 
+export interface CustomCategory {
+  id: string;
+  name: string;
+  amount: number;
+}
+
 export interface BudgetData {
   monthlyIncome: number;
   housing: number;
@@ -45,6 +52,7 @@ export interface BudgetData {
   fun: number;
   emergencyFund: number;
   buffer: number;
+  customCategories?: CustomCategory[];
 }
 
 export interface UserProfile {
@@ -68,6 +76,10 @@ export interface Debt {
   currentBalance: number;
   apr: number;
   minimumPayment: number;
+  loanTermMonths?: number;
+  originalLoanAmount?: number;
+  remainingTerm?: number;
+  isPaidOffInSim?: boolean;
   order: number;
   createdAt: string;
 }
@@ -105,4 +117,5 @@ export interface AggregateStats {
     totalInterestPaid: number;
   }[];
   categoryDistribution: CategoryDistribution[];
+  debtPayoffMonths?: Record<string, number>;
 }

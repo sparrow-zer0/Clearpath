@@ -6,16 +6,25 @@ import Dashboard from './components/Dashboard';
 import DecisionLab from './components/DecisionLab';
 import FinancialHabits from './components/FinancialHabits';
 import EstimatedBudget from './components/EstimatedBudget';
+import Onboarding from './components/Onboarding';
 import Menu from './components/Menu';
 import Login from './components/Login';
+import { useTheme } from './components/ThemeContext';
 import { LayoutDashboard, Brain, Settings, CheckCircle2, Calculator } from 'lucide-react';
 import { cn } from './lib/utils';
 
 function AppContent() {
   const { user, loading } = useAuth();
+  const { setTheme } = useTheme();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'dashboard' | 'decision-lab' | 'habits' | 'budget'>('dashboard');
   const [debtToEdit, setDebtToEdit] = useState<any>(null);
+
+  React.useEffect(() => {
+    if (user?.settings.theme) {
+      setTheme(user.settings.theme);
+    }
+  }, [user?.settings.theme, setTheme]);
 
   const handleEditDebt = (debt: any) => {
     setDebtToEdit(debt);
@@ -41,6 +50,7 @@ function AppContent() {
 
   return (
     <div className="min-h-screen bg-white dark:bg-black text-black dark:text-white transition-colors duration-300 pb-24">
+      {user.settings.onboardingCompleted === false && <Onboarding />}
       {/* Navigation */}
       <nav className="sticky top-0 z-40 bg-white/80 dark:bg-black/80 backdrop-blur-xl border-b border-gray-100 dark:border-gray-800">
         <div className="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between">

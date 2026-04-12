@@ -1,4 +1,5 @@
 import { Debt, AggregateStats, Milestone, CategoryDistribution } from '../types';
+import { sortMilestones } from '../lib/utils';
 
 const CATEGORY_COLORS: Record<string, string> = {
   credit_card: '#EF4444', // Red
@@ -94,6 +95,11 @@ export function calculatePayoffStats(
       const debt = simulatedDebts[i];
       if (debt.currentBalance <= 0) continue;
 
+      // Track how many months it takes for this specific debt to be paid off
+      if (!debt.remainingTerm) {
+        debt.remainingTerm = 0;
+      }
+
       const monthlyInterest = (debt.currentBalance * (debt.apr / 100)) / 12;
       totalInterestWithStrategy += monthlyInterest;
       
@@ -106,6 +112,12 @@ export function calculatePayoffStats(
       } else {
         debt.currentBalance = debt.currentBalance + monthlyInterest - payment;
       }
+      
+      if (debt.currentBalance > 0 || (debt.currentBalance === 0 && !debt.isPaidOffInSim)) {
+        debt.remainingTerm = months;
+        if (debt.currentBalance === 0) debt.isPaidOffInSim = true;
+      }
+
       currentMonthBalance += debt.currentBalance;
     }
 
@@ -132,7 +144,7 @@ export function calculatePayoffStats(
     }
   });
 
-  const nextMilestone = milestones.find(m => !m.completed) || null;
+  const nextMilestone = sortMilestones(milestones).find(m => !m.completed) || null;
   const totalProgress = totalStartingBalance > 0 ? (totalPaid / totalStartingBalance) * 100 : 0;
 
   return {
@@ -144,6 +156,7 @@ export function calculatePayoffStats(
     totalProgress,
     projection,
     categoryDistribution,
+    debtPayoffMonths: Object.fromEntries(simulatedDebts.map(d => [d.id, d.remainingTerm || 0]))
   };
 }
 

@@ -3,7 +3,7 @@ import { motion } from 'motion/react';
 import { Plus, Settings, CheckCircle2, TrendingDown, Calendar, Award, DollarSign, Clock, ChevronRight, Pencil, HelpCircle, Flame, Trophy } from 'lucide-react';
 import { useAuth } from './AuthContext';
 import { useDebt } from './DebtContext';
-import { formatCurrency, formatPercent, formatDate, cn } from '../lib/utils';
+import { formatCurrency, formatPercent, formatDate, cn, sortMilestones } from '../lib/utils';
 import { FINANCIAL_AFFIRMATIONS } from '../constants';
 import { db, collection, query, orderBy, onSnapshot } from '../firebase';
 import DebtChart from './DebtChart';
@@ -93,12 +93,16 @@ export default function Dashboard({ onOpenMenu, onEditDebt }: { onOpenMenu: () =
     return () => unsubscribe();
   }, [user]);
 
-  const sortedDebts = [...debts].sort((a, b) => {
-    if (user?.settings.payoffMethod === 'avalanche') {
-      return b.apr - a.apr;
-    }
-    return a.currentBalance - b.currentBalance;
-  });
+  const sortedDebts = [...debts]
+    .filter(d => d.currentBalance > 0)
+    .sort((a, b) => {
+      if (user?.settings.payoffMethod === 'avalanche') {
+        return b.apr - a.apr;
+      }
+      return a.currentBalance - b.currentBalance;
+    });
+
+  const completedDebts = debts.filter(d => d.currentBalance <= 0);
   const currentPayoffId = sortedDebts.length > 0 ? sortedDebts[0].id : null;
 
   useEffect(() => {
@@ -188,14 +192,14 @@ export default function Dashboard({ onOpenMenu, onEditDebt }: { onOpenMenu: () =
               </div>
               <div className="flex items-center gap-2 text-[10px] font-mono text-orange-600 dark:text-orange-400 uppercase font-bold tracking-widest">
                 <Flame className="w-3 h-3" />
-                Current Streak
+                Daily Habit Streak
               </div>
               <div className="flex items-baseline gap-1">
                 <span className="text-3xl font-bold text-orange-600 dark:text-orange-400">{streaks.current}</span>
                 <span className="text-sm font-medium text-orange-600/60 dark:text-orange-400/60">Days</span>
               </div>
               <p className="text-[10px] text-orange-600/70 dark:text-orange-400/70 leading-tight">
-                {streaks.current === 0 ? "Start your streak today!" : "Keep the momentum going!"}
+                {streaks.current === 0 ? "Log your habits today to start!" : "Consecutive days of financial discipline."}
               </p>
             </div>
 
@@ -205,14 +209,14 @@ export default function Dashboard({ onOpenMenu, onEditDebt }: { onOpenMenu: () =
               </div>
               <div className="flex items-center gap-2 text-[10px] font-mono text-purple-600 dark:text-purple-400 uppercase font-bold tracking-widest">
                 <Trophy className="w-3 h-3" />
-                Best Streak
+                Best Habit Streak
               </div>
               <div className="flex items-baseline gap-1">
                 <span className="text-3xl font-bold text-purple-600 dark:text-purple-400">{streaks.longest}</span>
                 <span className="text-sm font-medium text-purple-600/60 dark:text-purple-400/60">Days</span>
               </div>
               <p className="text-[10px] text-purple-600/70 dark:text-purple-400/70 leading-tight">
-                Your personal record for consistency.
+                Your record for consistent daily check-ins.
               </p>
             </div>
           </div>
@@ -295,7 +299,19 @@ export default function Dashboard({ onOpenMenu, onEditDebt }: { onOpenMenu: () =
                 </>
               ) : (
                 <div className="p-8 border-2 border-dashed border-gray-100 dark:border-gray-800 rounded-2xl text-center">
-                  <p className="text-xs text-gray-400 italic">Add creditors to see your snowball queue</p>
+                  {debts.length > 0 ? (
+                    <div className="space-y-2">
+                      <div className="flex justify-center">
+                        <div className="p-3 bg-green-50 dark:bg-green-900/20 rounded-full">
+                          <Trophy className="w-6 h-6 text-green-500" />
+                        </div>
+                      </div>
+                      <p className="text-sm font-medium text-black dark:text-white">Debt Free!</p>
+                      <p className="text-xs text-gray-400">You've successfully paid off all your creditors.</p>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-gray-400 italic">Add creditors to see your snowball queue</p>
+                  )}
                 </div>
               )}
             </div>
@@ -336,7 +352,8 @@ export default function Dashboard({ onOpenMenu, onEditDebt }: { onOpenMenu: () =
               </div>
 
               {(() => {
-                const futureMilestones = milestones.filter(m => !m.completed && m.id !== stats.nextMilestone?.id);
+                const sorted = sortMilestones(milestones);
+                const futureMilestones = sorted.filter(m => !m.completed && m.id !== stats.nextMilestone?.id);
                 if (futureMilestones.length === 0) return null;
 
                 const displayedMilestones = futureMilestones.slice(0, 3);
@@ -346,9 +363,16 @@ export default function Dashboard({ onOpenMenu, onEditDebt }: { onOpenMenu: () =
                     <p className="text-[10px] font-mono text-gray-400 uppercase tracking-widest">Future Milestones</p>
                     <div className="space-y-2">
                       {displayedMilestones.map(m => (
-                        <div key={m.id} className="flex items-center gap-2 text-sm text-gray-500">
-                          <div className="w-1.5 h-1.5 rounded-full bg-gray-300 dark:bg-gray-700" />
-                          <span className="line-clamp-1">{m.title}</span>
+                        <div key={m.id} className="flex items-center justify-between gap-2 text-sm text-gray-500">
+                          <div className="flex items-center gap-2">
+                            <div className="w-1.5 h-1.5 rounded-full bg-gray-300 dark:bg-gray-700" />
+                            <span className="line-clamp-1">{m.title}</span>
+                          </div>
+                          {m.targetDate && (
+                            <span className="text-[10px] font-mono whitespace-nowrap">
+                              {new Date(m.targetDate).toLocaleDateString(undefined, { month: 'short', year: '2-digit' })}
+                            </span>
+                          )}
                         </div>
                       ))}
                       {futureMilestones.length > 3 && (
@@ -466,10 +490,22 @@ function DebtRow({ debt, index, isCurrentTarget, onEdit }: { debt: any, index: n
       <div className="flex justify-between items-start mb-3">
         <div className="space-y-0.5">
           <h4 className="text-base font-medium text-black dark:text-white leading-tight">{debt.creditorName}</h4>
-          <div className="flex items-center gap-2 text-xs font-mono text-gray-500 uppercase tracking-tight">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-mono text-gray-500 uppercase tracking-tight">
             <span>{debt.apr}% APR</span>
             <span className="opacity-30">•</span>
             <span>{formatCurrency(debt.minimumPayment, user?.settings.currency, user?.settings.locale)} Min</span>
+            {debt.loanTermMonths && (
+              <>
+                <span className="opacity-30">•</span>
+                <span>{debt.loanTermMonths} Mo Term</span>
+              </>
+            )}
+            {debt.remainingTerm !== undefined && (
+              <>
+                <span className="opacity-30">•</span>
+                <span className="text-blue-500 font-bold">{debt.remainingTerm} Mo Left</span>
+              </>
+            )}
           </div>
         </div>
         <div className="text-right">
@@ -479,19 +515,29 @@ function DebtRow({ debt, index, isCurrentTarget, onEdit }: { debt: any, index: n
           <p className="text-xs text-gray-400 font-mono uppercase tracking-tighter">
             of {formatCurrency(debt.startingBalance, user?.settings.currency, user?.settings.locale)}
           </p>
+          {debt.originalLoanAmount && (
+            <p className="text-[10px] text-gray-400 font-mono uppercase tracking-tighter opacity-70">
+              Orig: {formatCurrency(debt.originalLoanAmount, user?.settings.currency, user?.settings.locale)}
+            </p>
+          )}
         </div>
       </div>
 
-      <div className="flex items-center gap-4">
-        <div className="flex-1 h-1 bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden">
-          <motion.div 
-            initial={{ width: 0 }}
-            animate={{ width: `${progress}%` }}
-            className={cn("h-full", colorClass.replace('text-', 'bg-'))}
-          />
+      <div className="space-y-2">
+        <div className="flex justify-between items-center text-[10px] font-mono uppercase tracking-widest">
+          <span className="text-gray-400">Progress</span>
+          <span className={cn("font-bold", colorClass)}>{Math.round(progress)}%</span>
         </div>
-        
-        <div className="flex-shrink-0 min-h-[32px] flex items-center">
+        <div className="flex items-center gap-4">
+          <div className="flex-1 h-2 bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden">
+            <motion.div 
+              initial={{ width: 0 }}
+              animate={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
+              className={cn("h-full rounded-full shadow-[0_0_10px_rgba(0,0,0,0.1)]", colorClass.replace('text-', 'bg-'))}
+            />
+          </div>
+          
+          <div className="flex-shrink-0 min-h-[32px] flex items-center">
           {isLoggingPayment ? (
             <form onSubmit={handleLogPayment} className="flex items-center gap-1.5 bg-gray-50 dark:bg-black px-2 py-1 rounded-lg border border-gray-100 dark:border-gray-800">
               <input 
@@ -537,7 +583,8 @@ function DebtRow({ debt, index, isCurrentTarget, onEdit }: { debt: any, index: n
           )}
         </div>
       </div>
-    </motion.div>
+    </div>
+  </motion.div>
   );
 }
 

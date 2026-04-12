@@ -44,9 +44,10 @@ export const DEFAULT_SETTINGS = {
   locale: 'en-US',
   language: 'en',
   currency: 'USD',
-  theme: 'light' as const,
+  theme: 'system' as const,
   extraPayment: 0,
-  payoffMethod: 'snowball' as const
+  payoffMethod: 'snowball' as const,
+  onboardingCompleted: false
 };
 
 export const DEFAULT_HABITS = {
@@ -77,7 +78,8 @@ export const DEFAULT_BUDGET = {
   subscriptions: 0,
   fun: 0,
   emergencyFund: 0,
-  buffer: 0
+  buffer: 0,
+  customCategories: [] as any[]
 };
 
 /*export const FINANCIAL_AFFIRMATIONS = [

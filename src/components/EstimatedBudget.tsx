@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { DollarSign, ShieldCheck, Zap, Heart, Info, AlertTriangle, CheckCircle2, TrendingUp, HelpCircle, Calculator, ChevronUp, ChevronDown, RotateCcw, Loader2, BarChart3, Download } from 'lucide-react';
+import { DollarSign, ShieldCheck, Zap, Heart, Info, AlertTriangle, CheckCircle2, TrendingUp, HelpCircle, Calculator, ChevronUp, ChevronDown, RotateCcw, Loader2, BarChart3, Download, Plus, Trash2 } from 'lucide-react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend, BarChart, Bar, XAxis, YAxis, CartesianGrid } from 'recharts';
 import { useAuth } from './AuthContext';
 import { useDebt } from './DebtContext';
@@ -34,24 +34,41 @@ export default function EstimatedBudget() {
             const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
             const monthStr = d.toLocaleString('default', { month: 'short' });
             const variance = 1 + (Math.random() * 0.3 - 0.15);
-            mockData.push({
+            
+            const data: any = {
               month: monthStr,
               Food: Math.round((budget.food || 400) * variance),
               Subscriptions: Math.round((budget.subscriptions || 50) * (1 + (Math.random() * 0.1 - 0.05))),
               Fun: Math.round((budget.fun || 200) * (1 + (Math.random() * 0.4 - 0.2))),
+            };
+
+            // Add custom categories to mock data
+            (budget.customCategories || []).forEach(cat => {
+              data[cat.name] = Math.round(cat.amount * (1 + (Math.random() * 0.2 - 0.1)));
             });
+
+            mockData.push(data);
           }
           setHistory(mockData);
         } else {
           const historyData = querySnapshot.docs.map(doc => {
             const data = doc.data();
             const d = new Date(data.month + '-02'); // Add day to avoid timezone issues
-            return {
+            const result: any = {
               month: d.toLocaleString('default', { month: 'short' }),
               Food: data.food || 0,
               Subscriptions: data.subscriptions || 0,
               Fun: data.fun || 0,
             };
+
+            // Dynamically add custom categories from the data
+            if (data.customCategories) {
+              data.customCategories.forEach((cat: any) => {
+                result[cat.name] = cat.amount || 0;
+              });
+            }
+
+            return result;
           }).reverse();
           setHistory(historyData);
         }
@@ -66,14 +83,16 @@ export default function EstimatedBudget() {
   const downloadCSV = () => {
     if (history.length === 0) return;
 
-    const headers = ['Month', 'Food', 'Subscriptions', 'Fun'];
+    // Get all unique keys from history to include custom categories
+    const allKeys = Array.from(new Set(history.flatMap(row => Object.keys(row))));
+    const headers = allKeys.filter(key => key !== 'month');
+    const csvHeaders = ['Month', ...headers];
+
     const csvRows = [
-      headers.join(','),
+      csvHeaders.join(','),
       ...history.map(row => [
         row.month,
-        row.Food,
-        row.Subscriptions,
-        row.Fun
+        ...headers.map(header => row[header] || 0)
       ].join(','))
     ];
 
@@ -113,8 +132,43 @@ export default function EstimatedBudget() {
     updateBudget({ [field]: numericValue });
   };
 
+  const handleAddCustomCategory = () => {
+    const newCategory = {
+      id: crypto.randomUUID(),
+      name: 'New Category',
+      amount: 0
+    };
+    const updatedCategories = [...(budget.customCategories || []), newCategory];
+    const newBudget = { ...budget, customCategories: updatedCategories };
+    setBudget(newBudget);
+    updateBudget({ customCategories: updatedCategories });
+  };
+
+  const handleRemoveCustomCategory = (id: string) => {
+    const updatedCategories = (budget.customCategories || []).filter(cat => cat.id !== id);
+    const newBudget = { ...budget, customCategories: updatedCategories };
+    setBudget(newBudget);
+    updateBudget({ customCategories: updatedCategories });
+  };
+
+  const handleCustomCategoryChange = (id: string, field: 'name' | 'amount', value: string) => {
+    const updatedCategories = (budget.customCategories || []).map(cat => {
+      if (cat.id === id) {
+        return {
+          ...cat,
+          [field]: field === 'amount' ? (parseFloat(value) || 0) : value
+        };
+      }
+      return cat;
+    });
+    const newBudget = { ...budget, customCategories: updatedCategories };
+    setBudget(newBudget);
+    updateBudget({ customCategories: updatedCategories });
+  };
+
   const totalEssentials = budget.housing + budget.utilities + budget.insurance + budget.transportation + budget.minimums;
-  const totalLifestyle = budget.food + budget.subscriptions + budget.fun + budget.emergencyFund + budget.buffer;
+  const totalCustomCategories = (budget.customCategories || []).reduce((acc, cat) => acc + cat.amount, 0);
+  const totalLifestyle = budget.food + budget.subscriptions + budget.fun + budget.emergencyFund + budget.buffer + totalCustomCategories;
   const totalExpenses = totalEssentials + totalLifestyle;
   const payoffPower = budget.monthlyIncome - totalExpenses;
 
@@ -314,6 +368,28 @@ export default function EstimatedBudget() {
               tooltip="A 5% 'Oops' fund for unexpected small costs."
               status={getFieldStatus(budget.buffer, 0.05)}
             />
+
+            {/* Custom Categories */}
+            {budget.customCategories?.map((cat) => (
+              <CustomBudgetInput 
+                key={cat.id}
+                id={cat.id}
+                name={cat.name}
+                amount={cat.amount}
+                onNameChange={(v) => handleCustomCategoryChange(cat.id, 'name', v)}
+                onAmountChange={(v) => handleCustomCategoryChange(cat.id, 'amount', v)}
+                onRemove={() => handleRemoveCustomCategory(cat.id)}
+                status={getFieldStatus(cat.amount, 0.1)}
+              />
+            ))}
+
+            <button
+              onClick={handleAddCustomCategory}
+              className="w-full py-4 border-2 border-dashed border-gray-200 dark:border-gray-800 rounded-2xl text-gray-400 hover:text-black dark:hover:text-white hover:border-black dark:hover:border-white transition-all flex items-center justify-center gap-2 font-medium"
+            >
+              <Plus className="w-4 h-4" />
+              Add Custom Category
+            </button>
           </div>
         </section>
       </div>
@@ -623,6 +699,20 @@ export default function EstimatedBudget() {
                 <Bar dataKey="Food" fill="#3b82f6" radius={[4, 4, 0, 0]} barSize={20} />
                 <Bar dataKey="Subscriptions" fill="#8b5cf6" radius={[4, 4, 0, 0]} barSize={20} />
                 <Bar dataKey="Fun" fill="#ec4899" radius={[4, 4, 0, 0]} barSize={20} />
+                
+                {/* Dynamic bars for custom categories */}
+                {history.length > 0 && Object.keys(history[0])
+                  .filter(key => !['month', 'Food', 'Subscriptions', 'Fun'].includes(key))
+                  .map((key, index) => (
+                    <Bar 
+                      key={key} 
+                      dataKey={key} 
+                      fill={['#10b981', '#f59e0b', '#6366f1', '#f43f5e'][index % 4]} 
+                      radius={[4, 4, 0, 0]} 
+                      barSize={20} 
+                    />
+                  ))
+                }
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -680,6 +770,66 @@ export default function EstimatedBudget() {
           </div>
         </div>
       </footer>
+    </div>
+  );
+}
+
+function CustomBudgetInput({ 
+  id,
+  name, 
+  amount, 
+  onNameChange,
+  onAmountChange,
+  onRemove,
+  status = 'default'
+}: { 
+  id: string;
+  name: string; 
+  amount: number; 
+  onNameChange: (v: string) => void;
+  onAmountChange: (v: string) => void;
+  onRemove: () => void;
+  status?: 'default' | 'green' | 'yellow' | 'red';
+}) {
+  return (
+    <div className="space-y-2 group relative">
+      <div className="flex items-center justify-between">
+        <input 
+          type="text"
+          value={name}
+          onChange={(e) => onNameChange(e.target.value)}
+          className="text-sm font-medium text-gray-700 dark:text-gray-300 bg-transparent border-none outline-none focus:ring-1 focus:ring-blue-500 rounded px-1 -ml-1 w-full"
+          placeholder="Category Name"
+        />
+        <button 
+          onClick={onRemove}
+          className="p-1 text-gray-400 hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100"
+        >
+          <Trash2 className="w-3.5 h-3.5" />
+        </button>
+      </div>
+      <div className={cn(
+        "relative flex items-center rounded-2xl border transition-all",
+        status === 'green' ? "bg-green-50 dark:bg-green-900/10 border-green-200 dark:border-green-800 focus-within:border-green-500" :
+        status === 'yellow' ? "bg-yellow-50 dark:bg-yellow-900/10 border-yellow-200 dark:border-yellow-800 focus-within:border-yellow-500" :
+        status === 'red' ? "bg-red-50 dark:bg-red-900/10 border-red-200 dark:border-red-800 focus-within:border-red-500" :
+        "bg-gray-50 dark:bg-gray-800/50 border-gray-100 dark:border-gray-800 focus-within:border-black dark:focus-within:border-white"
+      )}>
+        <DollarSign className={cn(
+          "absolute left-4 w-4 h-4",
+          status === 'green' ? "text-green-500" :
+          status === 'yellow' ? "text-yellow-500" :
+          status === 'red' ? "text-red-500" :
+          "text-gray-400"
+        )} />
+        <input 
+          type="number" 
+          value={amount || ''} 
+          onChange={(e) => onAmountChange(e.target.value)}
+          placeholder="0.00"
+          className="w-full bg-transparent py-4 pl-11 pr-4 text-lg font-medium outline-none text-black dark:text-white"
+        />
+      </div>
     </div>
   );
 }

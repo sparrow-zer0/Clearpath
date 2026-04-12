@@ -108,8 +108,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const updateSettings = async (newSettings: Partial<UserSettings>) => {
     if (!user) return;
     const userDocRef = doc(db, 'users', user.uid);
+    const cleanSettings = Object.fromEntries(Object.entries(newSettings).filter(([_, v]) => v !== undefined));
     try {
-      await setDoc(userDocRef, { settings: { ...user.settings, ...newSettings } }, { merge: true });
+      await setDoc(userDocRef, { settings: { ...user.settings, ...cleanSettings } }, { merge: true });
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, `users/${user.uid}`);
     }

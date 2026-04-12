@@ -84,10 +84,10 @@ export default function FinancialHabits() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
         {/* Daily Toggle Section */}
-        <section className="bg-black dark:bg-white text-white dark:text-black p-8 rounded-3xl shadow-2xl space-y-8">
+        <section className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 p-8 rounded-3xl shadow-sm space-y-8">
           <div className="space-y-1">
-            <h3 className="text-2xl font-medium">Daily Check-in</h3>
-            <p className="text-gray-400 dark:text-gray-500 text-sm">Log your progress for today: {new Date().toLocaleDateString()}</p>
+            <h3 className="text-2xl font-medium text-black dark:text-white">Daily Check-in</h3>
+            <p className="text-gray-500 dark:text-gray-400 text-sm">Log your progress for today: {new Date().toLocaleDateString()}</p>
           </div>
           <div className="space-y-4">
             <HabitToggle 
@@ -407,17 +407,19 @@ function HabitToggle({ label, checked, onChange, small }: { label: string, check
       onClick={onChange}
       className={cn(
         "flex items-center gap-4 rounded-2xl transition-all text-left group w-full",
-        small ? "p-3 bg-white dark:bg-black border border-gray-100 dark:border-gray-800" : "p-4 bg-white/5 dark:bg-black/5 hover:bg-white/10 dark:hover:bg-black/10"
+        small 
+          ? "p-3 bg-white dark:bg-black border border-gray-100 dark:border-gray-800" 
+          : "p-4 bg-gray-50 dark:bg-black/40 hover:bg-gray-100 dark:hover:bg-black/60 border border-gray-100 dark:border-gray-800"
       )}
     >
       {checked ? (
         <CheckCircle2 className={cn("text-green-500 shrink-0", small ? "w-5 h-5" : "w-8 h-8")} />
       ) : (
-        <Circle className={cn("text-gray-600 dark:text-gray-400 group-hover:text-white dark:group-hover:text-black transition-colors shrink-0", small ? "w-5 h-5" : "w-8 h-8")} />
+        <Circle className={cn("text-gray-300 dark:text-gray-700 group-hover:text-gray-400 dark:group-hover:text-gray-500 transition-colors shrink-0", small ? "w-5 h-5" : "w-8 h-8")} />
       )}
       <span className={cn(
         "font-medium transition-colors", 
-        checked ? (small ? "text-black dark:text-white" : "text-white dark:text-black") : "text-gray-400 dark:text-gray-500",
+        checked ? "text-black dark:text-white" : "text-gray-400 dark:text-gray-500",
         small ? "text-sm" : "text-lg"
       )}>
         {label}

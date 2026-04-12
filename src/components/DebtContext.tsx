@@ -97,8 +97,9 @@ export function DebtProvider({ children }: { children: React.ReactNode }) {
   const updateDebt = async (id: string, debt: Partial<Debt>) => {
     if (!user) return;
     const debtRef = doc(db, 'users', user.uid, 'debts', id);
+    const cleanDebt = Object.fromEntries(Object.entries(debt).filter(([_, v]) => v !== undefined));
     try {
-      await updateDoc(debtRef, debt);
+      await updateDoc(debtRef, cleanDebt);
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, `users/${user.uid}/debts/${id}`);
     }
@@ -167,8 +168,9 @@ export function DebtProvider({ children }: { children: React.ReactNode }) {
   const updateMilestone = async (id: string, milestone: Partial<Milestone>) => {
     if (!user) return;
     const milestoneRef = doc(db, 'users', user.uid, 'milestones', id);
+    const cleanMilestone = Object.fromEntries(Object.entries(milestone).filter(([_, v]) => v !== undefined));
     try {
-      await updateDoc(milestoneRef, milestone);
+      await updateDoc(milestoneRef, cleanMilestone);
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, `users/${user.uid}/milestones/${id}`);
     }
@@ -195,6 +197,11 @@ export function DebtProvider({ children }: { children: React.ReactNode }) {
 
       const milestoneExists = (title: string) => autoMilestones.some(m => m.title === title);
 
+      const getEstimatedDate = (targetBalance: number) => {
+        const point = stats.projection.find(p => p.remainingBalance <= targetBalance);
+        return point ? point.date : null;
+      };
+
       // 1. Overall Progress
       const totalStarting = debts.reduce((acc, d) => acc + d.startingBalance, 0);
       const totalCurrent = debts.reduce((acc, d) => acc + d.currentBalance, 0);
@@ -203,6 +210,8 @@ export function DebtProvider({ children }: { children: React.ReactNode }) {
       for (const level of PROGRESS_LEVELS) {
         const title = `Overall: ${level}% Paid`;
         const exists = autoMilestones.find(m => m.title === title);
+        const targetBalance = totalStarting * (1 - level / 100);
+        const estimatedDate = getEstimatedDate(targetBalance);
         
         if (!exists) {
           if (overallProgress >= level) {
@@ -211,7 +220,8 @@ export function DebtProvider({ children }: { children: React.ReactNode }) {
               description: `You've paid off ${level}% of your total starting debt!`,
               type: 'auto',
               completed: true,
-              completedAt: new Date().toISOString()
+              completedAt: new Date().toISOString(),
+              targetDate: new Date().toISOString()
             });
           } else {
             const firstUncompleted = PROGRESS_LEVELS.find(l => !milestoneExists(`Overall: ${l}% Paid`));
@@ -220,29 +230,41 @@ export function DebtProvider({ children }: { children: React.ReactNode }) {
                 title,
                 description: `Targeting ${level}% total debt reduction. You can do it!`,
                 type: 'auto',
-                completed: false
+                completed: false,
+                targetDate: estimatedDate || undefined
               });
             }
             break;
           }
         } else if (!exists.completed && overallProgress >= level) {
           await updateMilestone(exists.id, { completed: true, completedAt: new Date().toISOString() });
+        } else if (!exists.completed && estimatedDate && exists.targetDate !== estimatedDate) {
+          await updateMilestone(exists.id, { targetDate: estimatedDate });
         }
       }
 
       // 2. Individual Debt Progress
-      const sortedDebts = [...debts].sort((a, b) => {
-        if (user.settings.payoffMethod === 'avalanche') return b.apr - a.apr;
-        return a.currentBalance - b.currentBalance;
-      });
+      const sortedDebts = [...debts]
+        .filter(d => d.currentBalance > 0)
+        .sort((a, b) => {
+          if (user.settings.payoffMethod === 'avalanche') return b.apr - a.apr;
+          return a.currentBalance - b.currentBalance;
+        });
       const currentTargetId = sortedDebts.length > 0 ? sortedDebts[0].id : null;
 
       for (const debt of debts) {
         const debtProgress = ((debt.startingBalance - debt.currentBalance) / debt.startingBalance) * 100;
+        const payoffMonth = stats.debtPayoffMonths?.[debt.id] || 0;
+        const payoffDate = new Date();
+        payoffDate.setMonth(payoffDate.getMonth() + payoffMonth);
+        const payoffDateIso = payoffDate.toISOString();
         
         for (const level of PROGRESS_LEVELS) {
           const title = level === 100 ? `${debt.creditorName}: Fully Paid!` : `${debt.creditorName}: ${level}% Paid`;
           const exists = autoMilestones.find(m => m.title === title);
+          // For individual debt levels, we use payoffDate as a proxy for 100%, 
+          // and maybe interpolate for others, but for now payoffDate is most accurate for "Fully Paid"
+          const targetDate = level === 100 ? payoffDateIso : undefined;
 
           if (!exists) {
             if (debtProgress >= level) {
@@ -253,7 +275,8 @@ export function DebtProvider({ children }: { children: React.ReactNode }) {
                   : `You've paid off ${level}% of your balance with ${debt.creditorName}!`,
                 type: 'auto',
                 completed: true,
-                completedAt: new Date().toISOString()
+                completedAt: new Date().toISOString(),
+                targetDate: new Date().toISOString()
               });
             } else if (debt.id === currentTargetId) {
               const firstUncompleted = PROGRESS_LEVELS.find(l => {
@@ -265,7 +288,8 @@ export function DebtProvider({ children }: { children: React.ReactNode }) {
                   title,
                   description: `Next goal for ${debt.creditorName}: reach ${level}% payoff.`,
                   type: 'auto',
-                  completed: false
+                  completed: false,
+                  targetDate: targetDate
                 });
               }
               break;
@@ -274,6 +298,8 @@ export function DebtProvider({ children }: { children: React.ReactNode }) {
             }
           } else if (!exists.completed && debtProgress >= level) {
             await updateMilestone(exists.id, { completed: true, completedAt: new Date().toISOString() });
+          } else if (!exists.completed && targetDate && exists.targetDate !== targetDate) {
+            await updateMilestone(exists.id, { targetDate });
           }
         }
       }
