@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import { auth, db, onAuthStateChanged, signInWithPopup, googleProvider, signOut, doc, getDoc, setDoc, onSnapshot } from '../firebase';
 import { UserProfile, UserSettings, DailyHabits, MonthlyHabits, BudgetData } from '../types';
 import { DEFAULT_SETTINGS, DEFAULT_HABITS, DEFAULT_MONTHLY_HABITS, DEFAULT_BUDGET } from '../constants';
+import { handleFirestoreError, OperationType } from '../lib/firestoreErrors';
 
 interface AuthContextType {
   user: UserProfile | null;
@@ -74,7 +75,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }
           setLoading(false);
         }, (error) => {
-          console.error("Error fetching user profile:", error);
+          handleFirestoreError(error, OperationType.GET, `users/${firebaseUser.uid}`);
           setLoading(false);
         });
 
@@ -107,7 +108,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const updateSettings = async (newSettings: Partial<UserSettings>) => {
     if (!user) return;
     const userDocRef = doc(db, 'users', user.uid);
-    await setDoc(userDocRef, { settings: { ...user.settings, ...newSettings } }, { merge: true });
+    try {
+      await setDoc(userDocRef, { settings: { ...user.settings, ...newSettings } }, { merge: true });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `users/${user.uid}`);
+    }
   };
 
   const updateHabits = async (newHabits: Partial<DailyHabits>) => {
@@ -116,16 +121,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const today = new Date().toISOString().split('T')[0];
     const updatedHabits = { ...user.habits, ...newHabits, lastChecked: today };
     
-    // Update main user doc for today's state
-    await setDoc(userDocRef, { habits: updatedHabits }, { merge: true });
-    
-    // Log to history subcollection
-    const historyDocRef = doc(db, 'users', user.uid, 'habitHistory', today);
-    await setDoc(historyDocRef, {
-      date: today,
-      ...updatedHabits,
-      monthlyHabits: user.monthlyHabits // Include current monthly state in log
-    }, { merge: true });
+    try {
+      // Update main user doc for today's state
+      await setDoc(userDocRef, { habits: updatedHabits }, { merge: true });
+      
+      // Log to history subcollection
+      const historyDocRef = doc(db, 'users', user.uid, 'habitHistory', today);
+      await setDoc(historyDocRef, {
+        date: today,
+        ...updatedHabits,
+        monthlyHabits: user.monthlyHabits // Include current monthly state in log
+      }, { merge: true });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `users/${user.uid}/habitHistory/${today}`);
+    }
   };
 
   const updateMonthlyHabits = async (newHabits: Partial<MonthlyHabits>) => {
@@ -135,21 +144,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const currentMonth = today.slice(0, 7);
     const updatedMonthlyHabits = { ...user.monthlyHabits, ...newHabits, lastChecked: currentMonth };
     
-    await setDoc(userDocRef, { monthlyHabits: updatedMonthlyHabits }, { merge: true });
+    try {
+      await setDoc(userDocRef, { monthlyHabits: updatedMonthlyHabits }, { merge: true });
 
-    // Also update today's log to reflect the monthly habit completion
-    const historyDocRef = doc(db, 'users', user.uid, 'habitHistory', today);
-    await setDoc(historyDocRef, {
-      date: today,
-      ...user.habits,
-      monthlyHabits: updatedMonthlyHabits
-    }, { merge: true });
+      // Also update today's log to reflect the monthly habit completion
+      const historyDocRef = doc(db, 'users', user.uid, 'habitHistory', today);
+      await setDoc(historyDocRef, {
+        date: today,
+        ...user.habits,
+        monthlyHabits: updatedMonthlyHabits
+      }, { merge: true });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `users/${user.uid}/habitHistory/${today}`);
+    }
   };
 
   const updateBudget = async (newBudget: Partial<BudgetData>) => {
     if (!user) return;
     const userDocRef = doc(db, 'users', user.uid);
-    await setDoc(userDocRef, { budget: { ...(user.budget || DEFAULT_BUDGET), ...newBudget } }, { merge: true });
+    const updatedBudget = { ...(user.budget || DEFAULT_BUDGET), ...newBudget };
+    
+    try {
+      await setDoc(userDocRef, { budget: updatedBudget }, { merge: true });
+
+      // Save snapshot to history subcollection for trends
+      const currentMonth = new Date().toISOString().slice(0, 7); // YYYY-MM
+      const historyDocRef = doc(db, 'users', user.uid, 'budgetHistory', currentMonth);
+      await setDoc(historyDocRef, {
+        month: currentMonth,
+        ...updatedBudget
+      }, { merge: true });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `users/${user.uid}/budgetHistory`);
+    }
   };
 
   return (

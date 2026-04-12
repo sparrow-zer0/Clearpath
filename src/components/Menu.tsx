@@ -458,6 +458,38 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
                           icon={theme === 'light' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
                         />
                         <div className="space-y-2">
+                          <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">Debt Payoff Strategy</label>
+                          <div className="flex bg-gray-100 dark:bg-gray-800 p-1 rounded-xl">
+                            <button
+                              onClick={() => updateSettings({ payoffMethod: 'snowball' })}
+                              className={cn(
+                                "flex-1 py-2 text-xs font-medium rounded-lg transition-all",
+                                user?.settings.payoffMethod === 'snowball' 
+                                  ? "bg-white dark:bg-gray-700 shadow-sm text-black dark:text-white" 
+                                  : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+                              )}
+                            >
+                              Snowball
+                            </button>
+                            <button
+                              onClick={() => updateSettings({ payoffMethod: 'avalanche' })}
+                              className={cn(
+                                "flex-1 py-2 text-xs font-medium rounded-lg transition-all",
+                                user?.settings.payoffMethod === 'avalanche' 
+                                  ? "bg-white dark:bg-gray-700 shadow-sm text-black dark:text-white" 
+                                  : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+                              )}
+                            >
+                              Avalanche
+                            </button>
+                          </div>
+                          <p className="text-[10px] text-gray-500 px-1">
+                            {user?.settings.payoffMethod === 'avalanche' 
+                              ? "Avalanche: Prioritizes debts with the highest interest rates first to save money." 
+                              : "Snowball: Prioritizes debts with the smallest balances first for psychological wins."}
+                          </p>
+                        </div>
+                        <div className="space-y-2">
                           <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">Extra Monthly Payment</label>
                           <input 
                             type="number"

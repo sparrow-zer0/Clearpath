@@ -4,7 +4,7 @@ import { Brain, ChevronRight, ChevronLeft, CheckCircle2, AlertCircle, ShoppingBa
 import { cn, formatCurrency } from '../lib/utils';
 import { useDebt } from './DebtContext';
 import { useAuth } from './AuthContext';
-import { calculateSnowballStats } from '../services/calculationEngine';
+import { calculatePayoffStats } from '../services/calculationEngine';
 import {
   LineChart,
   Line,
@@ -106,9 +106,9 @@ export default function DecisionLab() {
     const price = parseFloat(purchasePrice) || 0;
     if (price <= 0) return null;
 
-    // Clone debts and add price to the first one (snowball target)
+    // Clone debts and add price to the first one (payoff target)
     const simulatedDebts = debts.map((d, i) => i === 0 ? { ...d, currentBalance: d.currentBalance + price } : { ...d });
-    const simulatedStats = calculateSnowballStats(simulatedDebts, user?.settings.extraPayment || 0, []);
+    const simulatedStats = calculatePayoffStats(simulatedDebts, user?.settings.extraPayment || 0, [], user?.settings.payoffMethod);
 
     // Combine projections for the chart
     const maxLength = Math.max(stats.projection.length, simulatedStats.projection.length);
@@ -207,7 +207,7 @@ export default function DecisionLab() {
     return {
       ...baseVerdict,
       title: "Neutral Ground",
-      desc: "The decision is balanced. Consider if the money could be better used toward your snowball.",
+      desc: "The decision is balanced. Consider if the money could be better used toward your debt payoff.",
       color: "text-blue-500",
       bg: "bg-blue-500/10",
     };

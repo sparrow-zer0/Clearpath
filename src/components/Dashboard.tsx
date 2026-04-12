@@ -1,20 +1,105 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
-import { Plus, Settings, CheckCircle2, TrendingDown, Calendar, Award, DollarSign, Clock, ChevronRight, Pencil } from 'lucide-react';
+import { Plus, Settings, CheckCircle2, TrendingDown, Calendar, Award, DollarSign, Clock, ChevronRight, Pencil, HelpCircle, Flame, Trophy } from 'lucide-react';
 import { useAuth } from './AuthContext';
 import { useDebt } from './DebtContext';
 import { formatCurrency, formatPercent, formatDate, cn } from '../lib/utils';
 import { FINANCIAL_AFFIRMATIONS } from '../constants';
+import { db, collection, query, orderBy, onSnapshot } from '../firebase';
 import DebtChart from './DebtChart';
 import DebtDistributionChart from './DebtDistributionChart';
 
 export default function Dashboard({ onOpenMenu, onEditDebt }: { onOpenMenu: () => void, onEditDebt: (debt: any) => void }) {
   const { user, updateHabits } = useAuth();
-  const { debts, stats } = useDebt();
+  const { debts, milestones, stats } = useDebt();
   const [affirmation, setAffirmation] = useState('');
+  const [streaks, setStreaks] = useState({ current: 0, longest: 0 });
 
-  const sortedDebts = [...debts].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-  const currentSnowballId = sortedDebts.length > 0 ? sortedDebts[0].id : null;
+  useEffect(() => {
+    if (!user) return;
+
+    const historyRef = collection(db, 'users', user.uid, 'habitHistory');
+    const q = query(historyRef, orderBy('date', 'desc'));
+
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const logs = snapshot.docs.map(doc => doc.data());
+      
+      const logMap = new Map(logs.map(l => [l.date, l]));
+      const sortedDates = logs.map(l => l.date).sort();
+
+      // Current Streak Calculation
+      let current = 0;
+      const today = new Date();
+      const todayStr = today.toISOString().split('T')[0];
+      
+      const isAllDone = (log: any) => log && log.didntSpend && log.reviewedBudget && log.trackedExpenses;
+
+      let checkDate = new Date();
+      let todayLog = logMap.get(todayStr);
+      
+      if (isAllDone(todayLog)) {
+        current = 1;
+        while (true) {
+          checkDate.setDate(checkDate.getDate() - 1);
+          const dStr = checkDate.toISOString().split('T')[0];
+          if (isAllDone(logMap.get(dStr))) {
+            current++;
+          } else {
+            break;
+          }
+        }
+      } else {
+        // Check if yesterday was the end of a streak
+        let yesterday = new Date();
+        yesterday.setDate(yesterday.getDate() - 1);
+        const yesterdayStr = yesterday.toISOString().split('T')[0];
+        if (isAllDone(logMap.get(yesterdayStr))) {
+          current = 1;
+          checkDate = new Date(yesterday);
+          while (true) {
+            checkDate.setDate(checkDate.getDate() - 1);
+            const dStr = checkDate.toISOString().split('T')[0];
+            if (isAllDone(logMap.get(dStr))) {
+              current++;
+            } else {
+              break;
+            }
+          }
+        }
+      }
+
+      // Longest Streak Calculation
+      let longest = 0;
+      let tempLongest = 0;
+      if (sortedDates.length > 0) {
+        let d = new Date(sortedDates[0]);
+        const end = new Date(sortedDates[sortedDates.length - 1]);
+        
+        while (d <= end) {
+          const dStr = d.toISOString().split('T')[0];
+          if (isAllDone(logMap.get(dStr))) {
+            tempLongest++;
+            if (tempLongest > longest) longest = tempLongest;
+          } else {
+            tempLongest = 0;
+          }
+          d.setDate(d.getDate() + 1);
+        }
+      }
+
+      setStreaks({ current, longest });
+    });
+
+    return () => unsubscribe();
+  }, [user]);
+
+  const sortedDebts = [...debts].sort((a, b) => {
+    if (user?.settings.payoffMethod === 'avalanche') {
+      return b.apr - a.apr;
+    }
+    return a.currentBalance - b.currentBalance;
+  });
+  const currentPayoffId = sortedDebts.length > 0 ? sortedDebts[0].id : null;
 
   useEffect(() => {
     const randomAffirmation = FINANCIAL_AFFIRMATIONS[Math.floor(Math.random() * FINANCIAL_AFFIRMATIONS.length)];
@@ -94,20 +179,188 @@ export default function Dashboard({ onOpenMenu, onEditDebt }: { onOpenMenu: () =
               />
             </div>
           </div>
+
+          {/* Habit Streaks Section */}
+          <div className="grid grid-cols-2 gap-4">
+            <div className="p-6 bg-orange-50 dark:bg-orange-900/10 border border-orange-100 dark:border-orange-900/20 rounded-2xl space-y-2 relative overflow-hidden group">
+              <div className="absolute -right-2 -bottom-2 opacity-10 group-hover:scale-110 transition-transform duration-500">
+                <Flame className="w-24 h-24 text-orange-500" />
+              </div>
+              <div className="flex items-center gap-2 text-[10px] font-mono text-orange-600 dark:text-orange-400 uppercase font-bold tracking-widest">
+                <Flame className="w-3 h-3" />
+                Current Streak
+              </div>
+              <div className="flex items-baseline gap-1">
+                <span className="text-3xl font-bold text-orange-600 dark:text-orange-400">{streaks.current}</span>
+                <span className="text-sm font-medium text-orange-600/60 dark:text-orange-400/60">Days</span>
+              </div>
+              <p className="text-[10px] text-orange-600/70 dark:text-orange-400/70 leading-tight">
+                {streaks.current === 0 ? "Start your streak today!" : "Keep the momentum going!"}
+              </p>
+            </div>
+
+            <div className="p-6 bg-purple-50 dark:bg-purple-900/10 border border-purple-100 dark:border-purple-900/20 rounded-2xl space-y-2 relative overflow-hidden group">
+              <div className="absolute -right-2 -bottom-2 opacity-10 group-hover:scale-110 transition-transform duration-500">
+                <Trophy className="w-24 h-24 text-purple-500" />
+              </div>
+              <div className="flex items-center gap-2 text-[10px] font-mono text-purple-600 dark:text-purple-400 uppercase font-bold tracking-widest">
+                <Trophy className="w-3 h-3" />
+                Best Streak
+              </div>
+              <div className="flex items-baseline gap-1">
+                <span className="text-3xl font-bold text-purple-600 dark:text-purple-400">{streaks.longest}</span>
+                <span className="text-sm font-medium text-purple-600/60 dark:text-purple-400/60">Days</span>
+              </div>
+              <p className="text-[10px] text-purple-600/70 dark:text-purple-400/70 leading-tight">
+                Your personal record for consistency.
+              </p>
+            </div>
+          </div>
+
+          {/* Debt Payoff Queue Section */}
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <h3 className="text-sm font-mono text-gray-500 uppercase tracking-widest">Debt Payoff Queue</h3>
+                <div className="group relative">
+                  <HelpCircle className="w-3.5 h-3.5 text-gray-400 cursor-help" />
+                  <div className="absolute bottom-full left-0 mb-2 w-56 p-2.5 bg-gray-900 dark:bg-white text-white dark:text-black text-[10px] rounded-xl opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none shadow-2xl z-20 border border-gray-800 dark:border-gray-200">
+                    <p className="leading-relaxed">
+                      Your payoff order is currently determined by {user?.settings.payoffMethod === 'avalanche' ? 'interest rate (highest first)' : 'balance (smallest first)'}. 
+                      <span className="block mt-1 text-blue-400 dark:text-blue-600 font-medium">Tip: You can switch strategies in Settings or manually reorder in the Creditors list.</span>
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 px-2 py-0.5 bg-blue-50 dark:bg-blue-900/20 rounded-full border border-blue-100 dark:border-blue-800">
+                <TrendingDown className="w-3 h-3 text-blue-500" />
+                <span className="text-[10px] font-mono text-blue-600 dark:text-blue-400 uppercase font-bold tracking-tighter">Active Strategy</span>
+              </div>
+            </div>
+            
+            <div className="space-y-3">
+              {sortedDebts.length > 0 ? (
+                <>
+                  {/* Current Target */}
+                  <div className="p-4 bg-white dark:bg-gray-900 border border-blue-200 dark:border-blue-800 rounded-2xl relative overflow-hidden group">
+                    <div className="absolute top-0 left-0 w-1 h-full bg-blue-500" />
+                    <div className="flex justify-between items-start mb-3">
+                      <div>
+                        <p className="text-[10px] font-mono text-blue-500 uppercase tracking-widest font-bold">Current Target</p>
+                        <h4 className="text-lg font-medium text-black dark:text-white">{sortedDebts[0].creditorName}</h4>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-sm font-mono text-gray-400 uppercase">Paid Off</p>
+                        <p className="text-lg font-bold text-green-500">
+                          {formatPercent(((sortedDebts[0].startingBalance - sortedDebts[0].currentBalance) / sortedDebts[0].startingBalance) * 100)}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <div className="h-1.5 w-full bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden">
+                        <motion.div 
+                          initial={{ width: 0 }}
+                          animate={{ width: `${((sortedDebts[0].startingBalance - sortedDebts[0].currentBalance) / sortedDebts[0].startingBalance) * 100}%` }}
+                          className="h-full bg-blue-500"
+                        />
+                      </div>
+                      <div className="flex justify-between text-[10px] font-mono text-gray-400 uppercase">
+                        <span>{formatCurrency(sortedDebts[0].startingBalance - sortedDebts[0].currentBalance)} paid</span>
+                        <span>{formatCurrency(sortedDebts[0].currentBalance)} left</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Next in Queue */}
+                  {sortedDebts.length > 1 && (
+                    <div className="flex items-center gap-3 px-4 py-3 bg-gray-50/50 dark:bg-gray-900/50 border border-gray-100 dark:border-gray-800 rounded-xl">
+                      <div className="p-2 bg-gray-100 dark:bg-gray-800 rounded-lg">
+                        <ChevronRight className="w-4 h-4 text-gray-400" />
+                      </div>
+                      <div className="flex-1">
+                        <p className="text-[10px] font-mono text-gray-400 uppercase tracking-widest">Next in Queue</p>
+                        <p className="text-sm font-medium text-black dark:text-white">{sortedDebts[1].creditorName}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-sm font-mono text-gray-500">{formatCurrency(sortedDebts[1].currentBalance)}</p>
+                      </div>
+                    </div>
+                  )}
+
+                  {sortedDebts.length > 2 && (
+                    <p className="text-[10px] font-mono text-gray-400 uppercase tracking-widest text-center">
+                      + {sortedDebts.length - 2} more debts in queue
+                    </p>
+                  )}
+                </>
+              ) : (
+                <div className="p-8 border-2 border-dashed border-gray-100 dark:border-gray-800 rounded-2xl text-center">
+                  <p className="text-xs text-gray-400 italic">Add creditors to see your snowball queue</p>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
 
         <div className="bg-gray-50 dark:bg-gray-900 p-8 rounded-2xl space-y-6">
-          <h3 className="text-sm font-mono text-gray-500 uppercase tracking-widest">Next Milestone</h3>
+          <div className="flex justify-between items-center">
+            <h3 className="text-sm font-mono text-gray-500 uppercase tracking-widest">Next Milestone</h3>
+            {milestones.length > 0 && (
+              <div className="text-[10px] font-mono text-gray-400 uppercase">
+                {milestones.filter(m => m.completed).length}/{milestones.length} Complete
+              </div>
+            )}
+          </div>
+
+          {milestones.length > 0 && (
+            <div className="h-1.5 w-full bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden">
+              <motion.div 
+                initial={{ width: 0 }}
+                animate={{ width: `${(milestones.filter(m => m.completed).length / milestones.length) * 100}%` }}
+                className="h-full bg-purple-500"
+              />
+            </div>
+          )}
+
           {stats.nextMilestone ? (
-            <div className="space-y-2">
-              <p className="text-2xl font-medium text-black dark:text-white">{stats.nextMilestone.title}</p>
-              <p className="text-gray-600 dark:text-gray-400">{stats.nextMilestone.description}</p>
-              {stats.nextMilestone.targetDate && (
-                <div className="flex items-center gap-2 text-sm text-gray-500 mt-4">
-                  <Calendar className="w-4 h-4" />
-                  <span>Target: {formatDate(stats.nextMilestone.targetDate, user?.settings.locale)}</span>
-                </div>
-              )}
+            <div className="space-y-6">
+              <div className="space-y-2">
+                <p className="text-2xl font-medium text-black dark:text-white">{stats.nextMilestone.title}</p>
+                <p className="text-gray-600 dark:text-gray-400">{stats.nextMilestone.description}</p>
+                {stats.nextMilestone.targetDate && (
+                  <div className="flex items-center gap-2 text-sm text-gray-500 mt-4">
+                    <Calendar className="w-4 h-4" />
+                    <span>Target: {formatDate(stats.nextMilestone.targetDate, user?.settings.locale)}</span>
+                  </div>
+                )}
+              </div>
+
+              {(() => {
+                const futureMilestones = milestones.filter(m => !m.completed && m.id !== stats.nextMilestone?.id);
+                if (futureMilestones.length === 0) return null;
+
+                const displayedMilestones = futureMilestones.slice(0, 3);
+
+                return (
+                  <div className="pt-6 border-t border-gray-100 dark:border-gray-800 space-y-3">
+                    <p className="text-[10px] font-mono text-gray-400 uppercase tracking-widest">Future Milestones</p>
+                    <div className="space-y-2">
+                      {displayedMilestones.map(m => (
+                        <div key={m.id} className="flex items-center gap-2 text-sm text-gray-500">
+                          <div className="w-1.5 h-1.5 rounded-full bg-gray-300 dark:bg-gray-700" />
+                          <span className="line-clamp-1">{m.title}</span>
+                        </div>
+                      ))}
+                      {futureMilestones.length > 3 && (
+                        <div className="flex items-center gap-2 text-[10px] text-gray-400 italic">
+                          <div className="w-1.5 h-1.5" />
+                          <span>+ {futureMilestones.length - 3} more upcoming</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           ) : (
             <p className="text-gray-500 italic">No upcoming milestones. Add one in the menu!</p>
@@ -131,7 +384,7 @@ export default function Dashboard({ onOpenMenu, onEditDebt }: { onOpenMenu: () =
                 key={debt.id} 
                 debt={debt} 
                 index={index} 
-                isCurrentSnowball={debt.id === currentSnowballId}
+                isCurrentTarget={debt.id === currentPayoffId}
                 onEdit={() => onEditDebt(debt)}
               />
             ))
@@ -158,7 +411,7 @@ function StatCard({ label, value, icon, color }: { label: string, value: string,
   );
 }
 
-function DebtRow({ debt, index, isCurrentSnowball, onEdit }: { debt: any, index: number, isCurrentSnowball?: boolean, onEdit: () => void }) {
+function DebtRow({ debt, index, isCurrentTarget, onEdit }: { debt: any, index: number, isCurrentTarget?: boolean, onEdit: () => void }) {
   const { user } = useAuth();
   const { logPayment } = useDebt();
   const [isLoggingPayment, setIsLoggingPayment] = useState(false);
@@ -190,23 +443,23 @@ function DebtRow({ debt, index, isCurrentSnowball, onEdit }: { debt: any, index:
       animate={{ 
         opacity: 1, 
         x: 0,
-        borderColor: isCurrentSnowball ? ['rgba(59, 130, 246, 0.2)', 'rgba(59, 130, 246, 0.8)', 'rgba(59, 130, 246, 0.2)'] : undefined,
+        borderColor: isCurrentTarget ? ['rgba(59, 130, 246, 0.2)', 'rgba(59, 130, 246, 0.8)', 'rgba(59, 130, 246, 0.2)'] : undefined,
       }}
       transition={{ 
         delay: index * 0.1,
-        borderColor: isCurrentSnowball ? { duration: 2, repeat: Infinity, ease: "easeInOut" } : undefined
+        borderColor: isCurrentTarget ? { duration: 2, repeat: Infinity, ease: "easeInOut" } : undefined
       }}
       className={cn(
         "group p-4 bg-white dark:bg-gray-900 border rounded-xl transition-all relative overflow-hidden",
-        isCurrentSnowball 
+        isCurrentTarget 
           ? "border-blue-500/50 shadow-lg shadow-blue-500/5 ring-1 ring-blue-500/20" 
           : "border-gray-100 dark:border-gray-800 hover:border-black dark:hover:border-white"
       )}
     >
-      {isCurrentSnowball && (
+      {isCurrentTarget && (
         <div className="absolute top-0 right-0 bg-blue-500 text-white text-[10px] font-mono px-2 py-0.5 rounded-bl-lg uppercase tracking-widest flex items-center gap-1 z-10">
           <TrendingDown className="w-2.5 h-2.5" />
-          Snowball
+          Target
         </div>
       )}
 

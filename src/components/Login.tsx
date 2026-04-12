@@ -17,7 +17,7 @@ export default function Login() {
           <div className="w-16 h-16 bg-black dark:bg-white rounded-2xl mx-auto flex items-center justify-center">
             <TrendingDown className="w-8 h-8 text-white dark:text-black" />
           </div>
-          <h1 className="text-4xl font-medium tracking-tight text-black dark:text-white">Snowball</h1>
+          <h1 className="text-4xl font-medium tracking-tight text-black dark:text-white">Debt Payoff</h1>
           <p className="text-gray-500 dark:text-gray-400 text-lg">
             Master your debt, one step at a time.
           </p>
@@ -25,7 +25,7 @@ export default function Login() {
 
         <div className="grid grid-cols-2 gap-4">
           <FeatureCard icon={<Award className="w-5 h-5" />} label="Milestones" />
-          <FeatureCard icon={<Clock className="w-5 h-5" />} label="Snowball Method" />
+          <FeatureCard icon={<Clock className="w-5 h-5" />} label="Payoff Strategy" />
           <FeatureCard icon={<DollarSign className="w-5 h-5" />} label="Interest Savings" />
           <FeatureCard icon={<TrendingDown className="w-5 h-5" />} label="Debt Tracking" />
         </div>

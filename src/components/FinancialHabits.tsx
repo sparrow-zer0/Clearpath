@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { motion } from 'motion/react';
-import { CheckCircle2, Circle, Calendar as CalendarIcon, ChevronLeft, ChevronRight, Info } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { CheckCircle2, Circle, Calendar as CalendarIcon, ChevronLeft, ChevronRight, Info, BookOpen, Lightbulb, GraduationCap, ArrowRight, ChevronUp, ChevronDown, ShieldCheck } from 'lucide-react';
 import { useAuth } from './AuthContext';
 import { db, collection, onSnapshot, query, orderBy } from '../firebase';
 import { HabitLog, MonthlyHabits } from '../types';
 import { cn } from '../lib/utils';
+import { handleFirestoreError, OperationType } from '../lib/firestoreErrors';
 
 export default function FinancialHabits() {
   const { user, updateHabits, updateMonthlyHabits } = useAuth();
@@ -24,6 +25,8 @@ export default function FinancialHabits() {
         ...doc.data()
       })) as HabitLog[];
       setHistory(logs);
+    }, (error) => {
+      handleFirestoreError(error, OperationType.GET, `users/${user.uid}/habitHistory`);
     });
 
     return () => unsubscribe();
@@ -240,6 +243,160 @@ export default function FinancialHabits() {
           )}
         </div>
       </section>
+
+      {/* Educational Section */}
+      <section className="space-y-8">
+        <div className="flex items-center gap-3">
+          <div className="p-2 bg-blue-100 dark:bg-blue-900/20 rounded-lg">
+            <GraduationCap className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+          </div>
+          <h2 className="text-xl font-medium">Financial Literacy Lab</h2>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <EducationalCard 
+            icon={<BookOpen className="w-5 h-5" />}
+            title="Debt Management 101"
+            description="Master the strategies to eliminate debt faster and save on interest."
+            content={[
+              {
+                subtitle: "Snowball vs. Avalanche",
+                text: "The Snowball method focuses on psychological wins by paying off smallest balances first. The Avalanche method saves the most money by targeting the highest interest rates first."
+              },
+              {
+                subtitle: "The 20% Rule",
+                text: "Aim to keep your total debt payments (excluding mortgage) below 20% of your monthly take-home pay to maintain financial flexibility."
+              },
+              {
+                subtitle: "Balance Transfers",
+                text: "Moving high-interest debt to a 0% APR card can save hundreds in interest, but watch out for transfer fees (usually 3-5%) and the promotional period end date."
+              }
+            ]}
+            color="blue"
+          />
+          <EducationalCard 
+            icon={<ShieldCheck className="w-5 h-5" />}
+            title="Building an Emergency Fund"
+            description="Your financial safety net against life's unexpected surprises."
+            content={[
+              {
+                subtitle: "Why It Matters",
+                text: "An emergency fund prevents you from going back into debt when your car breaks down or an appliance fails. It's your 'insurance' for your debt payoff plan."
+              },
+              {
+                subtitle: "The Starter Fund",
+                text: "While paying off high-interest debt, aim for a $1,000 to $2,000 'starter' fund. This covers most minor emergencies without slowing down your momentum too much."
+              },
+              {
+                subtitle: "The Full Fund",
+                text: "Once your high-interest debts are gone, expand your fund to cover 3-6 months of essential living expenses. Keep this in a High-Yield Savings Account (HYSA) for easy access."
+              }
+            ]}
+            color="emerald"
+          />
+          <EducationalCard 
+            icon={<Lightbulb className="w-5 h-5" />}
+            title="Wealth Building Habits"
+            description="Small shifts in how you handle money that lead to long-term freedom."
+            content={[
+              {
+                subtitle: "Pay Yourself First",
+                text: "Treat your savings like a non-negotiable bill. Automate a transfer to your savings account the same day your paycheck hits."
+              },
+              {
+                subtitle: "The 48-Hour Rule",
+                text: "Before making a non-essential purchase over $50, wait 48 hours. If you still want it then, it's likely a conscious choice rather than an impulse."
+              },
+              {
+                subtitle: "Emergency Fund Tiers",
+                text: "Start with a $1,000 starter fund while paying off debt. Once debt-free, aim for 3-6 months of essential expenses."
+              }
+            ]}
+            color="purple"
+          />
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function EducationalCard({ icon, title, description, content, color }: { 
+  icon: React.ReactNode, 
+  title: string, 
+  description: string, 
+  content: { subtitle: string, text: string }[],
+  color: 'blue' | 'purple' | 'emerald'
+}) {
+  const [isExpanded, setIsExpanded] = useState(false);
+
+  return (
+    <div className={cn(
+      "p-6 rounded-3xl border transition-all duration-300",
+      color === 'blue' 
+        ? "bg-blue-50/50 dark:bg-blue-900/10 border-blue-100 dark:border-blue-800/50" 
+        : color === 'purple'
+          ? "bg-purple-50/50 dark:bg-purple-900/10 border-purple-100 dark:border-purple-800/50"
+          : "bg-emerald-50/50 dark:bg-emerald-900/10 border-emerald-100 dark:border-emerald-800/50"
+    )}>
+      <div className="space-y-4">
+        <div className="flex items-start justify-between">
+          <div className={cn(
+            "p-2.5 rounded-xl",
+            color === 'blue' ? "bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400" : 
+            color === 'purple' ? "bg-purple-100 dark:bg-purple-900/40 text-purple-600 dark:text-purple-400" :
+            "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400"
+          )}>
+            {icon}
+          </div>
+          <button 
+            onClick={() => setIsExpanded(!isExpanded)}
+            className="p-2 hover:bg-white dark:hover:bg-black rounded-full transition-colors"
+          >
+            {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+          </button>
+        </div>
+        
+        <div className="space-y-1">
+          <h3 className="text-lg font-medium">{title}</h3>
+          <p className="text-sm text-gray-500 dark:text-gray-400 leading-relaxed">
+            {description}
+          </p>
+        </div>
+
+        <AnimatePresence>
+          {isExpanded && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              className="overflow-hidden"
+            >
+              <div className="pt-4 space-y-6 border-t border-gray-200/50 dark:border-gray-700/50 mt-4">
+                {content.map((item, i) => (
+                  <div key={i} className="space-y-2">
+                    <h4 className="text-xs font-mono uppercase tracking-widest text-gray-400 flex items-center gap-2">
+                      <ArrowRight className="w-3 h-3" />
+                      {item.subtitle}
+                    </h4>
+                    <p className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed">
+                      {item.text}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {!isExpanded && (
+          <button 
+            onClick={() => setIsExpanded(true)}
+            className="text-xs font-mono uppercase tracking-widest text-gray-400 hover:text-black dark:hover:text-white transition-colors flex items-center gap-1"
+          >
+            Learn More <ArrowRight className="w-3 h-3" />
+          </button>
+        )}
+      </div>
     </div>
   );
 }

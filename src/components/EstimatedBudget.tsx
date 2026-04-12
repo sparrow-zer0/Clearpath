@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { DollarSign, ShieldCheck, Zap, Heart, Info, AlertTriangle, CheckCircle2, TrendingUp, HelpCircle, Calculator, ChevronUp, ChevronDown } from 'lucide-react';
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts';
+import { DollarSign, ShieldCheck, Zap, Heart, Info, AlertTriangle, CheckCircle2, TrendingUp, HelpCircle, Calculator, ChevronUp, ChevronDown, RotateCcw, Loader2, BarChart3, Download } from 'lucide-react';
+import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend, BarChart, Bar, XAxis, YAxis, CartesianGrid } from 'recharts';
 import { useAuth } from './AuthContext';
 import { useDebt } from './DebtContext';
 import { useTheme } from './ThemeContext';
-import { calculateSnowballStats } from '../services/calculationEngine';
+import { db, collection, query, orderBy, limit, getDocs } from '../firebase';
+import { calculatePayoffStats } from '../services/calculationEngine';
 import { formatCurrency, cn } from '../lib/utils';
+import { handleFirestoreError, OperationType } from '../lib/firestoreErrors';
 import { DEFAULT_BUDGET } from '../constants';
 
 export default function EstimatedBudget() {
@@ -14,12 +16,93 @@ export default function EstimatedBudget() {
   const { debts, milestones } = useDebt();
   const { theme } = useTheme();
   const [budget, setBudget] = useState(user?.budget || DEFAULT_BUDGET);
+  const [history, setHistory] = useState<any[]>([]);
+
+  useEffect(() => {
+    const fetchHistory = async () => {
+      if (!user) return;
+      try {
+        const historyRef = collection(db, 'users', user.uid, 'budgetHistory');
+        const q = query(historyRef, orderBy('month', 'desc'), limit(6));
+        const querySnapshot = await getDocs(q);
+        
+        if (querySnapshot.empty) {
+          // Generate mock history for demonstration if none exists
+          const mockData = [];
+          const now = new Date();
+          for (let i = 5; i >= 0; i--) {
+            const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+            const monthStr = d.toLocaleString('default', { month: 'short' });
+            const variance = 1 + (Math.random() * 0.3 - 0.15);
+            mockData.push({
+              month: monthStr,
+              Food: Math.round((budget.food || 400) * variance),
+              Subscriptions: Math.round((budget.subscriptions || 50) * (1 + (Math.random() * 0.1 - 0.05))),
+              Fun: Math.round((budget.fun || 200) * (1 + (Math.random() * 0.4 - 0.2))),
+            });
+          }
+          setHistory(mockData);
+        } else {
+          const historyData = querySnapshot.docs.map(doc => {
+            const data = doc.data();
+            const d = new Date(data.month + '-02'); // Add day to avoid timezone issues
+            return {
+              month: d.toLocaleString('default', { month: 'short' }),
+              Food: data.food || 0,
+              Subscriptions: data.subscriptions || 0,
+              Fun: data.fun || 0,
+            };
+          }).reverse();
+          setHistory(historyData);
+        }
+      } catch (error) {
+        handleFirestoreError(error, OperationType.GET, `users/${user.uid}/budgetHistory`);
+      }
+    };
+
+    fetchHistory();
+  }, [user, budget.food, budget.subscriptions, budget.fun]);
+
+  const downloadCSV = () => {
+    if (history.length === 0) return;
+
+    const headers = ['Month', 'Food', 'Subscriptions', 'Fun'];
+    const csvRows = [
+      headers.join(','),
+      ...history.map(row => [
+        row.month,
+        row.Food,
+        row.Subscriptions,
+        row.Fun
+      ].join(','))
+    ];
+
+    const csvContent = csvRows.join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.setAttribute('href', url);
+    link.setAttribute('download', `budget_history_${new Date().toISOString().split('T')[0]}.csv`);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
 
   useEffect(() => {
     if (user?.budget) {
       setBudget(user.budget);
     }
   }, [user?.budget]);
+
+  // Automatically sync minimums from debts
+  useEffect(() => {
+    const totalDebtMinimums = debts.reduce((acc, debt) => acc + (debt.minimumPayment || 0), 0);
+    if (budget.minimums !== totalDebtMinimums) {
+      setBudget(prev => ({ ...prev, minimums: totalDebtMinimums }));
+      updateBudget({ minimums: totalDebtMinimums });
+    }
+  }, [debts, updateBudget]);
 
   const handleInputChange = (field: keyof typeof DEFAULT_BUDGET, value: string) => {
     const numericValue = parseFloat(value) || 0;
@@ -33,7 +116,7 @@ export default function EstimatedBudget() {
   const totalEssentials = budget.housing + budget.utilities + budget.insurance + budget.transportation + budget.minimums;
   const totalLifestyle = budget.food + budget.subscriptions + budget.fun + budget.emergencyFund + budget.buffer;
   const totalExpenses = totalEssentials + totalLifestyle;
-  const snowballPower = budget.monthlyIncome - totalExpenses;
+  const payoffPower = budget.monthlyIncome - totalExpenses;
 
   const chartData = [
     { 
@@ -53,7 +136,7 @@ export default function EstimatedBudget() {
     if (budget.monthlyIncome === 0) return { color: 'gray', text: 'Enter your income to begin', icon: Info };
     if (totalEssentials > budget.monthlyIncome) return { color: 'red', text: 'Essentials exceed income. System at risk!', icon: AlertTriangle };
     if (totalExpenses > budget.monthlyIncome) return { color: 'yellow', text: 'Survival mode. No snowball power detected.', icon: TrendingUp };
-    return { color: 'green', text: `System Optimal! You have ${formatCurrency(snowballPower)} available for your Snowball.`, icon: CheckCircle2 };
+    return { color: 'green', text: `System Optimal! You have ${formatCurrency(payoffPower)} available for your Debt Payoff.`, icon: CheckCircle2 };
   };
 
   const getOptimizationTip = () => {
@@ -85,8 +168,8 @@ export default function EstimatedBudget() {
       // Level 1
       let daysSaved = 0;
       if (debts.length > 0) {
-        const currentStats = calculateSnowballStats(debts, user?.settings.extraPayment || 0, milestones);
-        const plus10Stats = calculateSnowballStats(debts, (user?.settings.extraPayment || 0) + 10, milestones);
+        const currentStats = calculatePayoffStats(debts, user?.settings.extraPayment || 0, milestones, user?.settings.payoffMethod);
+        const plus10Stats = calculatePayoffStats(debts, (user?.settings.extraPayment || 0) + 10, milestones, user?.settings.payoffMethod);
         const monthsSaved = currentStats.estimatedMonthsLeft - plus10Stats.estimatedMonthsLeft;
         daysSaved = monthsSaved * 30;
       }
@@ -94,7 +177,7 @@ export default function EstimatedBudget() {
       return {
         level: 1,
         title: 'Optimization Tip',
-        message: `Your Lifestyle bucket is looking healthy! Just a reminder: every $10 shifted from here to your Snowball saves you about ${daysSaved > 0 ? daysSaved : '3'} days of debt.`,
+        message: `Your Lifestyle bucket is looking healthy! Just a reminder: every $10 shifted from here to your Debt Payoff saves you about ${daysSaved > 0 ? daysSaved : '3'} days of debt.`,
         icon: TrendingUp,
         color: 'blue'
       };
@@ -121,7 +204,7 @@ export default function EstimatedBudget() {
         <div className="flex items-start gap-3 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-2xl border border-blue-100 dark:border-blue-800">
           <Info className="w-5 h-5 text-blue-500 shrink-0 mt-0.5" />
           <p className="text-sm text-blue-700 dark:text-blue-300 italic">
-            These amounts are meant to be averages and estimates, not exact amounts. Use them to map out your strategic "Snowball Power."
+            These amounts are meant to be averages and estimates, not exact amounts. Use them to map out your strategic "Debt Payoff Power."
           </p>
         </div>
       </section>
@@ -178,8 +261,9 @@ export default function EstimatedBudget() {
               label="Minimums" 
               value={budget.minimums} 
               onChange={(v) => handleInputChange('minimums', v)} 
-              tooltip="The 'Floor' - total of all minimum debt payments."
+              tooltip="Automatically synced from your Creditors list."
               status={getFieldStatus(budget.minimums, 0.2)}
+              readOnly
             />
           </div>
         </section>
@@ -231,12 +315,28 @@ export default function EstimatedBudget() {
               status={getFieldStatus(budget.buffer, 0.05)}
             />
           </div>
-
-          <div className="pt-6">
-            <PayoffCalculator snowballPower={Math.max(0, snowballPower)} />
-          </div>
         </section>
       </div>
+
+      {/* Payoff Strategy Calculator - Own Row */}
+      <section className="space-y-6">
+        <div className="flex items-center gap-3">
+          <div className="p-2 bg-purple-100 dark:bg-purple-900/20 rounded-lg">
+            <Calculator className="w-5 h-5 text-purple-600 dark:text-purple-400" />
+          </div>
+          <h2 className="text-xl font-medium">Payoff Strategy Lab</h2>
+        </div>
+        <PayoffCalculator payoffPower={Math.max(0, payoffPower)} debts={debts} />
+      </section>
+
+      {/* Strategy Comparison Section */}
+      <section>
+        <StrategyComparison 
+          debts={debts} 
+          milestones={milestones} 
+          extraPayment={user?.settings.extraPayment || 0} 
+        />
+      </section>
 
       {/* Dynamic Summary Card */}
       <section className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 p-8 rounded-3xl shadow-xl space-y-8">
@@ -254,11 +354,11 @@ export default function EstimatedBudget() {
                     </div>
                     <div className="space-y-1 pt-2 border-t border-white/10">
                       <p className="font-bold text-yellow-400">Survival mode</p>
-                      <p className="text-gray-400 leading-relaxed">Your income covers your essentials, but there's little to no room for lifestyle spending or debt snowballing.</p>
+                      <p className="text-gray-400 leading-relaxed">Your income covers your essentials, but there's little to no room for lifestyle spending or debt payoff.</p>
                     </div>
                     <div className="space-y-1 pt-2 border-t border-white/10">
                       <p className="font-bold text-green-400">System Optimal</p>
-                      <p className="text-gray-400 leading-relaxed">Your income covers all expenses with a surplus. This surplus is your "Snowball Power" to accelerate debt freedom.</p>
+                      <p className="text-gray-400 leading-relaxed">Your income covers all expenses with a surplus. This surplus is your "Debt Payoff Power" to accelerate debt freedom.</p>
                     </div>
                   </div>
                   <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-8 border-transparent border-t-black" />
@@ -461,6 +561,74 @@ export default function EstimatedBudget() {
         </div>
       </section>
 
+      {/* Spending Trends Section */}
+      <section className="space-y-8">
+        <div className="flex items-center gap-3">
+          <div className="p-2 bg-gray-100 dark:bg-gray-800 rounded-lg">
+            <BarChart3 className="w-5 h-5 text-black dark:text-white" />
+          </div>
+          <h2 className="text-xl font-medium">Spending Trends</h2>
+        </div>
+
+        <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 p-8 rounded-3xl shadow-sm space-y-6">
+          <div className="flex justify-between items-center">
+            <div className="space-y-1">
+              <p className="text-xs font-mono text-gray-400 uppercase">Last 6 Months</p>
+              <p className="text-sm text-gray-500">Tracking your estimated allocations for key lifestyle categories.</p>
+            </div>
+            <button
+              onClick={downloadCSV}
+              disabled={history.length === 0}
+              className="flex items-center gap-2 px-4 py-2 bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-400 rounded-xl transition-colors text-xs font-mono uppercase tracking-widest font-bold disabled:opacity-50 disabled:cursor-not-allowed border border-gray-100 dark:border-gray-800"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Download Data
+            </button>
+          </div>
+
+          <div className="h-80 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={history} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={theme === 'dark' ? '#374151' : '#f3f4f6'} vertical={false} />
+                <XAxis 
+                  dataKey="month" 
+                  axisLine={false} 
+                  tickLine={false} 
+                  tick={{ fill: theme === 'dark' ? '#9ca3af' : '#6b7280', fontSize: 12 }}
+                  dy={10}
+                />
+                <YAxis 
+                  axisLine={false} 
+                  tickLine={false} 
+                  tick={{ fill: theme === 'dark' ? '#9ca3af' : '#6b7280', fontSize: 12 }}
+                  tickFormatter={(value) => `$${value}`}
+                />
+                <Tooltip 
+                  cursor={{ fill: theme === 'dark' ? '#1f2937' : '#f9fafb' }}
+                  contentStyle={{ 
+                    backgroundColor: theme === 'dark' ? '#111827' : '#ffffff',
+                    border: 'none',
+                    borderRadius: '12px',
+                    boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)',
+                    color: theme === 'dark' ? '#ffffff' : '#000000'
+                  }}
+                  itemStyle={{ fontSize: '12px', fontWeight: '500' }}
+                />
+                <Legend 
+                  verticalAlign="top" 
+                  align="right" 
+                  iconType="circle"
+                  wrapperStyle={{ paddingBottom: '20px', fontSize: '12px' }}
+                />
+                <Bar dataKey="Food" fill="#3b82f6" radius={[4, 4, 0, 0]} barSize={20} />
+                <Bar dataKey="Subscriptions" fill="#8b5cf6" radius={[4, 4, 0, 0]} barSize={20} />
+                <Bar dataKey="Fun" fill="#ec4899" radius={[4, 4, 0, 0]} barSize={20} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      </section>
+
       {/* Optimization Tip Card */}
       {tip && (
         <motion.section 
@@ -502,8 +670,8 @@ export default function EstimatedBudget() {
               <TrendingUp className="w-5 h-5" />
             </div>
             <div>
-              <p className="text-[10px] font-mono uppercase tracking-widest opacity-60">Potential Snowball Power</p>
-              <p className="text-2xl font-bold">{formatCurrency(Math.max(0, snowballPower))}</p>
+              <p className="text-[10px] font-mono uppercase tracking-widest opacity-60">Potential Debt Payoff Power</p>
+              <p className="text-2xl font-bold">{formatCurrency(Math.max(0, payoffPower))}</p>
             </div>
           </div>
           <div className="text-right hidden md:block">
@@ -523,7 +691,8 @@ function BudgetInput({
   icon: Icon = DollarSign, 
   highlight = false,
   tooltip,
-  status = 'default'
+  status = 'default',
+  readOnly = false
 }: { 
   label: string; 
   value: number; 
@@ -532,12 +701,16 @@ function BudgetInput({
   highlight?: boolean;
   tooltip?: string;
   status?: 'default' | 'green' | 'yellow' | 'red';
+  readOnly?: boolean;
 }) {
   return (
     <div className="space-y-2 group">
       <div className="flex items-center justify-between">
         <label className="text-sm font-medium text-gray-700 dark:text-gray-300 flex items-center gap-2">
           {label}
+          {readOnly && (
+            <span className="text-[10px] bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 px-1.5 py-0.5 rounded font-mono uppercase tracking-tighter">Synced</span>
+          )}
           {tooltip && (
             <div className="relative inline-block group/tooltip">
               <HelpCircle className="w-3.5 h-3.5 text-gray-400 cursor-help" />
@@ -554,7 +727,8 @@ function BudgetInput({
         status === 'green' ? "bg-green-50 dark:bg-green-900/10 border-green-200 dark:border-green-800 focus-within:border-green-500" :
         status === 'yellow' ? "bg-yellow-50 dark:bg-yellow-900/10 border-yellow-200 dark:border-yellow-800 focus-within:border-yellow-500" :
         status === 'red' ? "bg-red-50 dark:bg-red-900/10 border-red-200 dark:border-red-800 focus-within:border-red-500" :
-        "bg-gray-50 dark:bg-gray-800/50 border-gray-100 dark:border-gray-800 focus-within:border-black dark:focus-within:border-white"
+        "bg-gray-50 dark:bg-gray-800/50 border-gray-100 dark:border-gray-800 focus-within:border-black dark:focus-within:border-white",
+        readOnly && "opacity-80"
       )}>
         <Icon className={cn(
           "absolute left-4 w-4 h-4",
@@ -567,11 +741,13 @@ function BudgetInput({
         <input 
           type="number" 
           value={value || ''} 
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => !readOnly && onChange(e.target.value)}
+          readOnly={readOnly}
           placeholder="0.00"
           className={cn(
             "w-full bg-transparent py-4 pl-11 pr-4 text-lg font-medium outline-none",
-            highlight ? "text-white dark:text-black placeholder:text-white/40 dark:placeholder:text-black/40" : "text-black dark:text-white"
+            highlight ? "text-white dark:text-black placeholder:text-white/40 dark:placeholder:text-black/40" : "text-black dark:text-white",
+            readOnly && "cursor-default"
           )}
         />
       </div>
@@ -579,13 +755,153 @@ function BudgetInput({
   );
 }
 
-function PayoffCalculator({ snowballPower }: { snowballPower: number }) {
+function StrategyComparison({ debts, milestones, extraPayment }: { debts: any[], milestones: any[], extraPayment: number }) {
+  const snowballStats = calculatePayoffStats(debts, extraPayment, milestones, 'snowball');
+  const avalancheStats = calculatePayoffStats(debts, extraPayment, milestones, 'avalanche');
+
+  const snowballInterest = snowballStats.projection[snowballStats.projection.length - 1]?.totalInterestPaid || 0;
+  const avalancheInterest = avalancheStats.projection[avalancheStats.projection.length - 1]?.totalInterestPaid || 0;
+
+  const interestDifference = Math.abs(snowballInterest - avalancheInterest);
+  const monthsDifference = Math.abs(snowballStats.estimatedMonthsLeft - avalancheStats.estimatedMonthsLeft);
+
+  const winner = avalancheInterest < snowballInterest ? 'Avalanche' : 'Snowball';
+
+  if (debts.length === 0) return null;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center gap-3">
+        <div className="p-2 bg-blue-100 dark:bg-blue-900/20 rounded-lg">
+          <BarChart3 className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+        </div>
+        <h2 className="text-xl font-medium">Strategy Comparison</h2>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {/* Snowball Card */}
+        <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 p-6 rounded-3xl space-y-4 shadow-sm">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <div className="p-1.5 bg-blue-100 dark:bg-blue-900/40 rounded-lg">
+                <TrendingUp className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+              </div>
+              <h3 className="font-medium">Snowball</h3>
+            </div>
+            {winner === 'Snowball' && interestDifference > 0 && (
+              <span className="text-[10px] bg-green-100 dark:bg-green-900/40 text-green-600 dark:text-green-400 px-2 py-0.5 rounded-full font-bold uppercase">Cheaper</span>
+            )}
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-1">
+              <p className="text-[10px] font-mono text-gray-400 uppercase">Total Interest</p>
+              <p className="text-lg font-bold">{formatCurrency(snowballInterest)}</p>
+            </div>
+            <div className="space-y-1">
+              <p className="text-[10px] font-mono text-gray-400 uppercase">Payoff Time</p>
+              <p className="text-lg font-bold">{snowballStats.estimatedMonthsLeft} months</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Avalanche Card */}
+        <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 p-6 rounded-3xl space-y-4 shadow-sm">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <div className="p-1.5 bg-purple-100 dark:bg-purple-900/40 rounded-lg">
+                <Zap className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+              </div>
+              <h3 className="font-medium">Avalanche</h3>
+            </div>
+            {winner === 'Avalanche' && interestDifference > 0 && (
+              <span className="text-[10px] bg-green-100 dark:bg-green-900/40 text-green-600 dark:text-green-400 px-2 py-0.5 rounded-full font-bold uppercase">Cheaper</span>
+            )}
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-1">
+              <p className="text-[10px] font-mono text-gray-400 uppercase">Total Interest</p>
+              <p className="text-lg font-bold">{formatCurrency(avalancheInterest)}</p>
+            </div>
+            <div className="space-y-1">
+              <p className="text-[10px] font-mono text-gray-400 uppercase">Payoff Time</p>
+              <p className="text-lg font-bold">{avalancheStats.estimatedMonthsLeft} months</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Comparison Insight */}
+        <div className="md:col-span-2 p-6 bg-blue-50 dark:bg-blue-900/10 rounded-3xl border border-blue-100 dark:border-blue-900/20 flex items-start gap-4">
+          <div className="p-2 bg-blue-100 dark:bg-blue-900/40 rounded-xl shrink-0">
+            <Info className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+          </div>
+          <div className="space-y-1">
+            <h4 className="font-medium text-blue-900 dark:text-blue-100">Strategy Insight</h4>
+            <p className="text-sm text-blue-700 dark:text-blue-300 leading-relaxed">
+              {interestDifference > 0 ? (
+                <>The <span className="font-bold">{winner}</span> method is the most cost-effective, saving you <span className="font-bold text-emerald-600 dark:text-emerald-400">{formatCurrency(interestDifference)}</span> in total interest.</>
+              ) : (
+                <>Both methods result in the same total interest paid.</>
+              )}
+              {monthsDifference > 0 ? (
+                <> It also finishes <span className="font-bold">{monthsDifference} months</span> {avalancheStats.estimatedMonthsLeft < snowballStats.estimatedMonthsLeft ? 'sooner' : 'later'} than the {winner === 'Avalanche' ? 'Snowball' : 'Avalanche'} method.</>
+              ) : (
+                <> Both methods result in the same payoff timeline of <span className="font-bold">{snowballStats.estimatedMonthsLeft} months</span>.</>
+              )}
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PayoffCalculator({ payoffPower, debts }: { payoffPower: number, debts: any[] }) {
   const [isOpen, setIsOpen] = useState(false);
+  const [isCalculating, setIsCalculating] = useState(false);
+  const [selectedDebtId, setSelectedDebtId] = useState<string>('');
   const [input, setInput] = useState({
     balance: '',
     apr: '',
     minPayment: ''
   });
+
+  const handleDebtSelect = (id: string) => {
+    setSelectedDebtId(id);
+    if (id === 'new' || id === '') {
+      setInput({
+        balance: '',
+        apr: '',
+        minPayment: ''
+      });
+    } else {
+      const debt = debts.find(d => d.id === id);
+      if (debt) {
+        setInput({
+          balance: debt.currentBalance.toString(),
+          apr: debt.apr.toString(),
+          minPayment: debt.minimumPayment.toString()
+        });
+      }
+    }
+  };
+
+  const handleReset = () => {
+    setSelectedDebtId('');
+    setInput({
+      balance: '',
+      apr: '',
+      minPayment: ''
+    });
+  };
+
+  // Simulate calculation delay for visual feedback when inputs change
+  useEffect(() => {
+    if (input.balance || input.apr || input.minPayment) {
+      setIsCalculating(true);
+      const timer = setTimeout(() => setIsCalculating(false), 400);
+      return () => clearTimeout(timer);
+    }
+  }, [input]);
 
   const calculate = () => {
     const balance = parseFloat(input.balance) || 0;
@@ -598,7 +914,7 @@ function PayoffCalculator({ snowballPower }: { snowballPower: number }) {
     let months = 0;
     let totalInterest = 0;
     const monthlyApr = apr / 100 / 12;
-    const totalPayment = minPayment + snowballPower;
+    const totalPayment = minPayment + payoffPower;
 
     if (totalPayment <= currentBalance * monthlyApr && currentBalance > 0) {
       return { months: Infinity, totalInterest: Infinity };
@@ -642,7 +958,23 @@ function PayoffCalculator({ snowballPower }: { snowballPower: number }) {
             exit={{ height: 0, opacity: 0 }}
             className="p-6 space-y-6 bg-white dark:bg-gray-900 border-t border-gray-100 dark:border-gray-800"
           >
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="space-y-4">
+              <div className="space-y-1.5">
+                <label className="text-[10px] font-mono text-gray-500 uppercase tracking-widest">Select Existing Debt</label>
+                <select 
+                  value={selectedDebtId}
+                  onChange={e => handleDebtSelect(e.target.value)}
+                  className="w-full bg-gray-50 dark:bg-black border border-gray-100 dark:border-gray-800 p-2 rounded-lg text-sm outline-none focus:border-black dark:focus:border-white appearance-none cursor-pointer"
+                >
+                  <option value="">-- Select a Debt --</option>
+                  <option value="new">Enter New Debt Manually</option>
+                  {debts.map(debt => (
+                    <option key={debt.id} value={debt.id}>{debt.creditorName}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="space-y-1.5">
                 <label className="text-[10px] font-mono text-gray-500 uppercase tracking-widest">Balance</label>
                 <input 
@@ -674,11 +1006,27 @@ function PayoffCalculator({ snowballPower }: { snowballPower: number }) {
                 />
               </div>
             </div>
+          </div>
 
-            <div className="p-4 bg-black dark:bg-white text-white dark:text-black rounded-xl space-y-4">
+          <div className="flex justify-end">
+              <button 
+                onClick={handleReset}
+                className="flex items-center gap-1.5 text-[10px] font-mono text-gray-400 hover:text-black dark:hover:text-white uppercase tracking-widest transition-colors"
+              >
+                <RotateCcw className="w-3 h-3" />
+                Reset Calculator
+              </button>
+            </div>
+
+            <div className="p-4 bg-black dark:bg-white text-white dark:text-black rounded-xl space-y-4 relative overflow-hidden">
+              {isCalculating && (
+                <div className="absolute inset-0 bg-black/20 dark:bg-white/20 backdrop-blur-[1px] flex items-center justify-center z-10">
+                  <Loader2 className="w-6 h-6 animate-spin opacity-60" />
+                </div>
+              )}
               <div className="flex justify-between items-center">
-                <span className="text-[10px] font-mono opacity-60 uppercase tracking-widest">Snowball Power Applied</span>
-                <span className="font-medium text-sm">{formatCurrency(snowballPower)}</span>
+                <span className="text-[10px] font-mono opacity-60 uppercase tracking-widest">Debt Payoff Power Applied</span>
+                <span className="font-medium text-sm">{formatCurrency(payoffPower)}</span>
               </div>
               
               {result ? (

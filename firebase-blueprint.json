@@ -63,6 +63,25 @@
         "completedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["userId", "title", "type"]
+    },
+    "BudgetData": {
+      "title": "BudgetData",
+      "description": "Monthly budget allocation",
+      "type": "object",
+      "properties": {
+        "month": { "type": "string", "format": "date" },
+        "monthlyIncome": { "type": "number" },
+        "housing": { "type": "number" },
+        "utilities": { "type": "number" },
+        "insurance": { "type": "number" },
+        "transportation": { "type": "number" },
+        "minimums": { "type": "number" },
+        "food": { "type": "number" },
+        "subscriptions": { "type": "number" },
+        "fun": { "type": "number" },
+        "emergencyFund": { "type": "number" },
+        "buffer": { "type": "number" }
+      }
     }
   },
   "firestore": {
@@ -77,6 +96,10 @@
     "/users/{userId}/milestones/{milestoneId}": {
       "schema": "Milestone",
       "description": "User milestones"
+    },
+    "/users/{userId}/budgetHistory/{month}": {
+      "schema": "BudgetData",
+      "description": "Historical budget snapshots"
     }
   }
 }

@@ -21,7 +21,7 @@ export const FINANCIAL_AFFIRMATIONS = [
   "I am focused, fluid, and financially fearless.",
 
   // ABUNDANCE & FUTURE VISION
-  "I am building a legacy that starts with this snowball.",
+  "I am building a legacy that starts with this payoff.",
   "My income potential is limitless; my debt is finite.",
   "I attract opportunities that align with my financial goals.",
   "Financial independence is my natural state of being.",
@@ -45,7 +45,8 @@ export const DEFAULT_SETTINGS = {
   language: 'en',
   currency: 'USD',
   theme: 'light' as const,
-  extraPayment: 0
+  extraPayment: 0,
+  payoffMethod: 'snowball' as const
 };
 
 export const DEFAULT_HABITS = {

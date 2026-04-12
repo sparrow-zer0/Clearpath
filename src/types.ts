@@ -4,6 +4,7 @@ export interface UserSettings {
   currency: string;
   theme: 'light' | 'dark';
   extraPayment: number;
+  payoffMethod: 'snowball' | 'avalanche';
 }
 
 export interface DailyHabits {

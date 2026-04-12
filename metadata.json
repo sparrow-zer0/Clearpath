@@ -1,5 +1,5 @@
 {
-  "name": "Snowball Debt Tracker",
+  "name": "Debt Payoff Tracker",
   "description": "A modern, minimal debt tracking app using the snowball method to help users achieve financial freedom.",
   "requestFramePermissions": []
 }

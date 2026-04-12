@@ -91,6 +91,11 @@ service cloud.firestore {
              data.buffer is number;
     }
 
+    function isValidBudgetHistory(data) {
+      return data.month is string && data.month.matches("^\\d{4}-\\d{2}$") &&
+             isValidBudget(data);
+    }
+
     function isValidUser(data) {
       return data.keys().hasAll(['uid', 'email', 'settings', 'habits', 'monthlyHabits']) &&
              data.uid == request.auth.uid &&
@@ -157,6 +162,12 @@ service cloud.firestore {
         allow read: if isOwner(userId);
         allow create: if isOwner(userId) && isValidHabitLog(request.resource.data);
         allow update: if isOwner(userId) && isValidHabitLog(request.resource.data);
+      }
+
+      match /budgetHistory/{month} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidBudgetHistory(request.resource.data);
+        allow update: if isOwner(userId) && isValidBudgetHistory(request.resource.data);
       }
     }
     
