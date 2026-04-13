@@ -76,6 +76,7 @@ export interface Debt {
   currentBalance: number;
   apr: number;
   minimumPayment: number;
+  creditLimit?: number;
   loanTermMonths?: number;
   originalLoanAmount?: number;
   remainingTerm?: number;
@@ -91,6 +92,7 @@ export interface Milestone {
   userId: string;
   title: string;
   description?: string;
+  notes?: string;
   type: MilestoneType;
   targetDate?: string;
   completed: boolean;

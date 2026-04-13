@@ -31,6 +31,7 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
     currentBalance: '',
     apr: '',
     minimumPayment: '',
+    creditLimit: '',
     loanTermMonths: '',
     originalLoanAmount: ''
   });
@@ -38,6 +39,7 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
   const [newMilestone, setNewMilestone] = useState({
     title: '',
     description: '',
+    notes: '',
     targetDate: ''
   });
 
@@ -68,8 +70,9 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
       currentBalance,
       apr,
       minimumPayment,
-      loanTermMonths: newDebt.loanTermMonths ? parseInt(newDebt.loanTermMonths) : undefined,
-      originalLoanAmount: newDebt.originalLoanAmount ? parseFloat(newDebt.originalLoanAmount) : undefined,
+      creditLimit: newDebt.category === 'credit_card' && newDebt.creditLimit ? parseFloat(newDebt.creditLimit) : undefined,
+      loanTermMonths: newDebt.category !== 'credit_card' && newDebt.loanTermMonths ? parseInt(newDebt.loanTermMonths) : undefined,
+      originalLoanAmount: newDebt.category !== 'credit_card' && newDebt.originalLoanAmount ? parseFloat(newDebt.originalLoanAmount) : undefined,
     };
 
     if (editingDebtId) {
@@ -81,7 +84,7 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
         order: debts.length,
       });
     }
-    setNewDebt({ creditorName: '', category: 'credit_card', startingBalance: '', currentBalance: '', apr: '', minimumPayment: '', loanTermMonths: '', originalLoanAmount: '' });
+    setNewDebt({ creditorName: '', category: 'credit_card', startingBalance: '', currentBalance: '', apr: '', minimumPayment: '', creditLimit: '', loanTermMonths: '', originalLoanAmount: '' });
   };
 
   const startEditingDebt = (debt: any) => {
@@ -94,6 +97,7 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
       currentBalance: debt.currentBalance.toString(),
       apr: debt.apr.toString(),
       minimumPayment: debt.minimumPayment.toString(),
+      creditLimit: debt.creditLimit?.toString() || '',
       loanTermMonths: debt.loanTermMonths?.toString() || '',
       originalLoanAmount: debt.originalLoanAmount?.toString() || ''
     });
@@ -104,7 +108,7 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
   const cancelEditingDebt = () => {
     setEditingDebtId(null);
     setFormError(null);
-    setNewDebt({ creditorName: '', category: 'credit_card', startingBalance: '', currentBalance: '', apr: '', minimumPayment: '', loanTermMonths: '', originalLoanAmount: '' });
+    setNewDebt({ creditorName: '', category: 'credit_card', startingBalance: '', currentBalance: '', apr: '', minimumPayment: '', creditLimit: '', loanTermMonths: '', originalLoanAmount: '' });
   };
 
   const handleMilestoneSubmit = async (e: React.FormEvent) => {
@@ -113,6 +117,7 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
       await updateMilestone(editingMilestoneId, {
         title: newMilestone.title,
         description: newMilestone.description,
+        notes: newMilestone.notes,
         targetDate: newMilestone.targetDate || undefined,
       });
       setEditingMilestoneId(null);
@@ -120,11 +125,12 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
       await addMilestone({
         title: newMilestone.title,
         description: newMilestone.description,
+        notes: newMilestone.notes,
         type: 'user',
         targetDate: newMilestone.targetDate || undefined,
       });
     }
-    setNewMilestone({ title: '', description: '', targetDate: '' });
+    setNewMilestone({ title: '', description: '', notes: '', targetDate: '' });
   };
 
   const startEditingMilestone = (m: any) => {
@@ -132,6 +138,7 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
     setNewMilestone({
       title: m.title,
       description: m.description || '',
+      notes: m.notes || '',
       targetDate: m.targetDate || ''
     });
     // Scroll to form
@@ -140,7 +147,7 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
 
   const cancelEditingMilestone = () => {
     setEditingMilestoneId(null);
-    setNewMilestone({ title: '', description: '', targetDate: '' });
+    setNewMilestone({ title: '', description: '', notes: '', targetDate: '' });
   };
 
   return (
@@ -287,29 +294,53 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
                         placeholder="0.00"
                       />
                     </div>
-                    <div className="space-y-2">
-                      <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">Loan Term (Months)</label>
-                      <input 
-                        type="number"
-                        min="0"
-                        value={newDebt.loanTermMonths}
-                        onChange={e => setNewDebt({ ...newDebt, loanTermMonths: e.target.value })}
-                        className="w-full bg-white dark:bg-black border border-gray-200 dark:border-gray-800 p-3 rounded-xl focus:outline-none focus:border-black dark:focus:border-white"
-                        placeholder="e.g. 60"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">Original Loan Amount</label>
-                      <input 
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        value={newDebt.originalLoanAmount}
-                        onChange={e => setNewDebt({ ...newDebt, originalLoanAmount: e.target.value })}
-                        className="w-full bg-white dark:bg-black border border-gray-200 dark:border-gray-800 p-3 rounded-xl focus:outline-none focus:border-black dark:focus:border-white"
-                        placeholder="0.00"
-                      />
-                    </div>
+                    {newDebt.category === 'credit_card' && (
+                      <div className="space-y-2">
+                        <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">Credit Limit (Optional)</label>
+                        <input 
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={newDebt.creditLimit}
+                          onChange={e => setNewDebt({ ...newDebt, creditLimit: e.target.value })}
+                          className="w-full bg-white dark:bg-black border border-gray-200 dark:border-gray-800 p-3 rounded-xl focus:outline-none focus:border-black dark:focus:border-white"
+                          placeholder="0.00"
+                        />
+                      </div>
+                    )}
+                    {(newDebt.category.includes('loan') || newDebt.category === 'mortgage' || newDebt.category === 'other') && (
+                      <>
+                        <div className="space-y-2">
+                          <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">
+                            Loan Term (Months) {newDebt.category === 'other' && '(Optional)'}
+                          </label>
+                          <input 
+                            required={newDebt.category !== 'other'}
+                            type="number"
+                            min="0"
+                            value={newDebt.loanTermMonths}
+                            onChange={e => setNewDebt({ ...newDebt, loanTermMonths: e.target.value })}
+                            className="w-full bg-white dark:bg-black border border-gray-200 dark:border-gray-800 p-3 rounded-xl focus:outline-none focus:border-black dark:focus:border-white"
+                            placeholder="e.g. 60"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">
+                            Original Loan Amount {newDebt.category === 'other' && '(Optional)'}
+                          </label>
+                          <input 
+                            required={newDebt.category !== 'other'}
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={newDebt.originalLoanAmount}
+                            onChange={e => setNewDebt({ ...newDebt, originalLoanAmount: e.target.value })}
+                            className="w-full bg-white dark:bg-black border border-gray-200 dark:border-gray-800 p-3 rounded-xl focus:outline-none focus:border-black dark:focus:border-white"
+                            placeholder="0.00"
+                          />
+                        </div>
+                      </>
+                    )}
                     <div className="flex items-end">
                       <button 
                         type="submit"
@@ -416,8 +447,17 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
                       <textarea 
                         value={newMilestone.description}
                         onChange={e => setNewMilestone({ ...newMilestone, description: e.target.value })}
-                        className="w-full bg-white dark:bg-black border border-gray-200 dark:border-gray-800 p-3 rounded-xl focus:outline-none focus:border-black dark:focus:border-white h-24"
+                        className="w-full bg-white dark:bg-black border border-gray-200 dark:border-gray-800 p-3 rounded-xl focus:outline-none focus:border-black dark:focus:border-white h-20"
                         placeholder="What does this milestone mean to you?"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">Notes (Optional)</label>
+                      <textarea 
+                        value={newMilestone.notes}
+                        onChange={e => setNewMilestone({ ...newMilestone, notes: e.target.value })}
+                        className="w-full bg-white dark:bg-black border border-gray-200 dark:border-gray-800 p-3 rounded-xl focus:outline-none focus:border-black dark:focus:border-white h-32"
+                        placeholder="Add more context, steps, or details about this goal..."
                       />
                     </div>
                     <button 
@@ -455,6 +495,12 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
                               )}
                             </p>
                             {m.description && <p className="text-xs text-gray-400 mt-1 line-clamp-1">{m.description}</p>}
+                            {m.notes && (
+                              <div className="mt-2 p-2 bg-gray-50 dark:bg-gray-900 rounded-lg border border-gray-100 dark:border-gray-800">
+                                <p className="text-[10px] font-mono text-gray-400 uppercase mb-1">Notes</p>
+                                <p className="text-xs text-gray-500 line-clamp-2">{m.notes}</p>
+                              </div>
+                            )}
                           </div>
                         </div>
                         <div className="flex items-center gap-2">

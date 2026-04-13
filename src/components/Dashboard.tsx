@@ -343,6 +343,12 @@ export default function Dashboard({ onOpenMenu, onEditDebt }: { onOpenMenu: () =
               <div className="space-y-2">
                 <p className="text-2xl font-medium text-black dark:text-white">{stats.nextMilestone.title}</p>
                 <p className="text-gray-600 dark:text-gray-400">{stats.nextMilestone.description}</p>
+                {stats.nextMilestone.notes && (
+                  <div className="mt-4 p-4 bg-white dark:bg-black rounded-xl border border-gray-100 dark:border-gray-800">
+                    <p className="text-[10px] font-mono text-gray-400 uppercase mb-2 tracking-widest">Goal Notes</p>
+                    <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">{stats.nextMilestone.notes}</p>
+                  </div>
+                )}
                 {stats.nextMilestone.targetDate && (
                   <div className="flex items-center gap-2 text-sm text-gray-500 mt-4">
                     <Calendar className="w-4 h-4" />
@@ -494,6 +500,12 @@ function DebtRow({ debt, index, isCurrentTarget, onEdit }: { debt: any, index: n
             <span>{debt.apr}% APR</span>
             <span className="opacity-30">•</span>
             <span>{formatCurrency(debt.minimumPayment, user?.settings.currency, user?.settings.locale)} Min</span>
+            {debt.creditLimit && (
+              <>
+                <span className="opacity-30">•</span>
+                <span>{formatCurrency(debt.creditLimit, user?.settings.currency, user?.settings.locale)} Limit</span>
+              </>
+            )}
             {debt.loanTermMonths && (
               <>
                 <span className="opacity-30">•</span>
