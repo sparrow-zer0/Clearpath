@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Brain, ChevronRight, ChevronLeft, CheckCircle2, AlertCircle, ShoppingBag, Heart, ShieldCheck, Clock, TrendingUp, DollarSign as DollarIcon, ArrowRight } from 'lucide-react';
+import { Brain, ChevronRight, ChevronLeft, CheckCircle2, AlertCircle, ShoppingBag, Heart, ShieldCheck, Clock, TrendingUp, DollarSign as DollarIcon, ArrowRight, Zap, Target } from 'lucide-react';
 import { cn, formatCurrency } from '../lib/utils';
 import { useDebt } from './DebtContext';
 import { useAuth } from './AuthContext';
@@ -17,7 +17,10 @@ import {
   Area,
   AreaChart,
   ReferenceLine,
-  Label
+  Label,
+  BarChart,
+  Bar,
+  Cell
 } from 'recharts';
 
 interface Question {
@@ -94,11 +97,55 @@ const QUESTIONS: Question[] = [
 export default function DecisionLab() {
   const { debts, stats } = useDebt();
   const { user } = useAuth();
+  const [activeLab, setActiveLab] = useState<'impulse' | 'strategy'>('impulse');
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [isFinished, setIsFinished] = useState(false);
   const [isSimulationMode, setIsSimulationMode] = useState(false);
   const [purchasePrice, setPurchasePrice] = useState('100');
+
+  const strategyData = useMemo(() => {
+    if (debts.length === 0) return null;
+
+    const snowball = calculatePayoffStats(debts, user?.settings.extraPayment || 0, [], 'snowball');
+    const avalanche = calculatePayoffStats(debts, user?.settings.extraPayment || 0, [], 'avalanche');
+
+    const maxLength = Math.max(snowball.projection.length, avalanche.projection.length);
+    const chartData = [];
+
+    for (let i = 0; i < maxLength; i++) {
+      const s = snowball.projection[i];
+      const a = avalanche.projection[i];
+      
+      const date = new Date();
+      date.setMonth(date.getMonth() + i);
+      
+      chartData.push({
+        month: i,
+        formattedDate: new Intl.DateTimeFormat(user?.settings.locale || 'en-US', {
+          month: 'short',
+          year: '2-digit'
+        }).format(date),
+        snowball: s?.remainingBalance ?? 0,
+        avalanche: a?.remainingBalance ?? 0,
+        interestSnowball: s?.totalInterestPaid ?? 0,
+        interestAvalanche: a?.totalInterestPaid ?? 0,
+      });
+    }
+
+    const interestSaved = Math.max(0, snowball.projection[snowball.projection.length - 1].totalInterestPaid - 
+                                   avalanche.projection[avalanche.projection.length - 1].totalInterestPaid);
+    const monthsSaved = snowball.estimatedMonthsLeft - avalanche.estimatedMonthsLeft;
+
+    return {
+      snowball,
+      avalanche,
+      chartData,
+      interestSaved,
+      monthsSaved,
+      winner: avalanche.projection[avalanche.projection.length - 1].totalInterestPaid <= snowball.projection[snowball.projection.length - 1].totalInterestPaid ? 'avalanche' : 'snowball'
+    };
+  }, [debts, user?.settings.extraPayment, user?.settings.locale]);
 
   const simulationData = useMemo(() => {
     if (!isSimulationMode || debts.length === 0) return null;
@@ -214,17 +261,46 @@ export default function DecisionLab() {
   };
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-12 space-y-8">
-      <div className="space-y-2 text-center">
-        <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-black dark:bg-white text-white dark:text-black mb-4">
+    <div className="max-w-4xl mx-auto px-4 py-12 space-y-8">
+      <div className="space-y-4 text-center">
+        <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-black dark:bg-white text-white dark:text-black mb-2">
           <Brain className="w-6 h-6" />
         </div>
         <h1 className="text-3xl font-sans font-medium tracking-tight">Decision Lab</h1>
-        <p className="text-gray-500 dark:text-gray-400 font-mono text-sm uppercase tracking-widest">Impulse Interceptor</p>
+        
+        <div className="flex bg-gray-100 dark:bg-gray-800 p-1 rounded-2xl w-full max-w-sm mx-auto">
+          <button
+            onClick={() => setActiveLab('impulse')}
+            className={cn(
+              "flex-1 py-2 text-xs font-mono uppercase tracking-widest rounded-xl transition-all",
+              activeLab === 'impulse' 
+                ? "bg-white dark:bg-gray-700 shadow-sm text-black dark:text-white" 
+                : "text-gray-500 hover:text-black dark:hover:text-white"
+            )}
+          >
+            Impulse Lab
+          </button>
+          <button
+            onClick={() => setActiveLab('strategy')}
+            className={cn(
+              "flex-1 py-2 text-xs font-mono uppercase tracking-widest rounded-xl transition-all",
+              activeLab === 'strategy' 
+                ? "bg-white dark:bg-gray-700 shadow-sm text-black dark:text-white" 
+                : "text-gray-500 hover:text-black dark:hover:text-white"
+            )}
+          >
+            Strategy Lab
+          </button>
+        </div>
       </div>
 
-      {/* Purchase Price Input */}
-      <div className="bg-gray-50 dark:bg-gray-900 p-6 rounded-3xl border border-gray-100 dark:border-gray-800 flex flex-col md:flex-row items-center justify-between gap-6">
+      {activeLab === 'impulse' ? (
+        <div className="max-w-2xl mx-auto space-y-8">
+          <>
+            <p className="text-gray-500 dark:text-gray-400 font-mono text-xs text-center uppercase tracking-widest">Impulse Interceptor</p>
+            
+            {/* Purchase Price Input */}
+            <div className="bg-gray-50 dark:bg-gray-900 p-6 rounded-3xl border border-gray-100 dark:border-gray-800 flex flex-col md:flex-row items-center justify-between gap-6">
         <div className="flex items-center gap-4">
           <div className="p-3 rounded-2xl bg-white dark:bg-black border border-gray-100 dark:border-gray-800">
             <DollarIcon className="w-5 h-5 text-emerald-500" />
@@ -550,13 +626,206 @@ export default function DecisionLab() {
         )}
       </div>
 
-      <div className="p-6 bg-blue-500/5 border border-blue-500/10 rounded-2xl flex gap-4 items-start">
-        <ShoppingBag className="w-5 h-5 text-blue-500 flex-shrink-0 mt-1" />
-        <p className="text-xs text-blue-600 dark:text-blue-400 leading-relaxed">
-          <span className="font-bold uppercase tracking-widest block mb-1">Pro Tip</span>
-          The goal isn't to stop you from spending, but to ensure your spending is a conscious choice, not a reaction. Every dollar saved is a month closer to freedom.
-        </p>
-      </div>
+      <div className="p-6 bg-blue-500/5 border border-blue-500/10 rounded-2xl flex gap-4 items-start mt-8">
+          <ShoppingBag className="w-5 h-5 text-blue-500 flex-shrink-0 mt-1" />
+          <p className="text-xs text-blue-600 dark:text-blue-400 leading-relaxed">
+            <span className="font-bold uppercase tracking-widest block mb-1">Pro Tip</span>
+            The goal isn't to stop you from spending, but to ensure your spending is a conscious choice, not a reaction. Every dollar saved is a month closer to freedom.
+          </p>
+        </div>
+      </>
+    </div>
+    ) : (
+        <div className="space-y-8">
+          <p className="text-gray-500 dark:text-gray-400 font-mono text-xs text-center uppercase tracking-widest">The Battle of the Methods</p>
+          
+          {strategyData && (
+            <motion.div 
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="space-y-8"
+            >
+              {/* Strategy Comparison Cards */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className={cn(
+                  "p-8 rounded-3xl border transition-all relative overflow-hidden",
+                  strategyData.winner === 'avalanche' 
+                    ? "bg-emerald-500/5 border-emerald-500/20" 
+                    : "bg-gray-50 dark:bg-gray-900 border-gray-100 dark:border-gray-800"
+                )}>
+                  {strategyData.winner === 'avalanche' && (
+                    <div className="absolute top-4 right-4 bg-emerald-500 text-white text-[10px] font-mono px-2 py-1 rounded-lg uppercase tracking-widest flex items-center gap-1">
+                      <Zap className="w-3 h-3" /> Winner
+                    </div>
+                  )}
+                  <h3 className="text-xl font-medium mb-4 flex items-center gap-2">
+                    <TrendingUp className="w-5 h-5 text-emerald-500" />
+                    Avalanche Method
+                  </h3>
+                  <div className="space-y-4">
+                    <div>
+                      <p className="text-[10px] font-mono text-gray-400 uppercase tracking-widest mb-1">Total Interest Paid</p>
+                      <p className="text-2xl font-bold font-mono">
+                        {formatCurrency(strategyData.avalanche.projection[strategyData.avalanche.projection.length - 1].totalInterestPaid, user?.settings.currency, user?.settings.locale)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-mono text-gray-400 uppercase tracking-widest mb-1">Time to Freedom</p>
+                      <p className="text-2xl font-bold font-mono">
+                        {strategyData.avalanche.estimatedMonthsLeft} Months
+                      </p>
+                    </div>
+                    <p className="text-xs text-gray-500 leading-relaxed italic border-t border-gray-100 dark:border-gray-800 pt-4">
+                      Focuses on the highest interest rates first. Mathematically superior for saving on interest.
+                    </p>
+                  </div>
+                </div>
+
+                <div className={cn(
+                  "p-8 rounded-3xl border transition-all relative overflow-hidden",
+                  strategyData.winner === 'snowball' 
+                    ? "bg-blue-500/5 border-blue-500/20" 
+                    : "bg-gray-50 dark:bg-gray-900 border-gray-100 dark:border-gray-800"
+                )}>
+                   {strategyData.winner === 'snowball' && (
+                    <div className="absolute top-4 right-4 bg-blue-500 text-white text-[10px] font-mono px-2 py-1 rounded-lg uppercase tracking-widest flex items-center gap-1">
+                      <Target className="w-3 h-3" /> Winner
+                    </div>
+                  )}
+                  <h3 className="text-xl font-medium mb-4 flex items-center gap-2">
+                    <CheckCircle2 className="w-5 h-5 text-blue-500" />
+                    Snowball Method
+                  </h3>
+                  <div className="space-y-4">
+                    <div>
+                      <p className="text-[10px] font-mono text-gray-400 uppercase tracking-widest mb-1">Total Interest Paid</p>
+                      <p className="text-2xl font-bold font-mono">
+                        {formatCurrency(strategyData.snowball.projection[strategyData.snowball.projection.length - 1].totalInterestPaid, user?.settings.currency, user?.settings.locale)}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-mono text-gray-400 uppercase tracking-widest mb-1">Time to Freedom</p>
+                      <p className="text-2xl font-bold font-mono">
+                        {strategyData.snowball.estimatedMonthsLeft} Months
+                      </p>
+                    </div>
+                    <p className="text-xs text-gray-500 leading-relaxed italic border-t border-gray-100 dark:border-gray-800 pt-4">
+                      Focuses on the smallest balances first. Best for psychological momentum and early wins.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Strategy Comparison Chart */}
+              <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-3xl p-8 space-y-6">
+                <div>
+                  <h3 className="text-lg font-medium">Interest Accumulation Comparison</h3>
+                  <p className="text-sm text-gray-500">Track how much interest accrues over time with each strategy.</p>
+                </div>
+                <div className="h-[300px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={strategyData.chartData}>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f1f1" />
+                      <XAxis 
+                        dataKey="formattedDate" 
+                        axisLine={false} 
+                        tickLine={false} 
+                        tick={{ fontSize: 10, fill: '#9ca3af' }}
+                        minTickGap={40}
+                      />
+                      <YAxis 
+                        axisLine={false} 
+                        tickLine={false} 
+                        tick={{ fontSize: 10, fill: '#9ca3af' }}
+                        tickFormatter={(value) => `$${value >= 1000 ? (value / 1000).toFixed(0) + 'k' : value}`}
+                      />
+                      <Tooltip 
+                        content={({ active, payload, label }) => {
+                          if (active && payload && payload.length) {
+                            return (
+                              <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 p-4 rounded-xl shadow-xl space-y-2">
+                                <p className="text-xs font-mono text-gray-500 uppercase tracking-widest">{label}</p>
+                                <div className="space-y-1">
+                                  <p className="text-xs font-medium text-emerald-500">
+                                    Avalanche Int: {formatCurrency(payload[1].value as number, user?.settings.currency, user?.settings.locale)}
+                                  </p>
+                                  <p className="text-xs font-medium text-blue-500">
+                                    Snowball Int: {formatCurrency(payload[0].value as number, user?.settings.currency, user?.settings.locale)}
+                                  </p>
+                                </div>
+                              </div>
+                            );
+                          }
+                          return null;
+                        }}
+                      />
+                      <Legend 
+                        verticalAlign="top" 
+                        height={36} 
+                        iconType="circle" 
+                        formatter={(value) => <span className="text-[10px] font-mono uppercase tracking-widest text-gray-500">{value} Interest</span>}
+                      />
+                      <Line 
+                        name="Snowball"
+                        type="monotone" 
+                        dataKey="interestSnowball" 
+                        stroke="#3b82f6" 
+                        strokeWidth={2} 
+                        dot={false}
+                        activeDot={{ r: 4 }}
+                      />
+                      <Line 
+                        name="Avalanche"
+                        type="monotone" 
+                        dataKey="interestAvalanche" 
+                        stroke="#10b981" 
+                        strokeWidth={2} 
+                        dot={false}
+                        activeDot={{ r: 4 }}
+                      />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+
+              {/* Summary Stats */}
+              <div className="bg-emerald-500/10 border border-emerald-500/20 p-6 rounded-3xl flex flex-col md:flex-row justify-between items-center gap-6">
+                <div className="flex items-center gap-4">
+                  <div className="p-3 bg-emerald-500 rounded-full text-white">
+                    <TrendingUp className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400">Strategic Savings</h4>
+                    <p className="text-xs text-emerald-600/70 dark:text-emerald-400/70">By choosing the {strategyData.winner} method:</p>
+                  </div>
+                </div>
+                <div className="flex gap-8">
+                  <div className="text-center">
+                    <p className="text-[10px] font-mono text-emerald-600/50 uppercase tracking-widest mb-1">Interest Saved</p>
+                    <p className="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
+                      {formatCurrency(strategyData.interestSaved, user?.settings.currency, user?.settings.locale)}
+                    </p>
+                  </div>
+                  <div className="text-center">
+                    <p className="text-[10px] font-mono text-emerald-600/50 uppercase tracking-widest mb-1">Time Saved</p>
+                    <p className="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
+                      {strategyData.monthsSaved} Months
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-6 bg-blue-500/5 border border-blue-500/10 rounded-2xl flex gap-4 items-start">
+                <Zap className="w-5 h-5 text-blue-500 flex-shrink-0 mt-1" />
+                <p className="text-xs text-blue-600 dark:text-blue-400 leading-relaxed">
+                  <span className="font-bold uppercase tracking-widest block mb-1">Lab Sentiment</span>
+                  While the Avalanche method is mathematically superior, the Snowball method offers psychological wins that keep many users motivated. The "best" strategy is the one you can stick to until the very end.
+                </p>
+              </div>
+            </motion.div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

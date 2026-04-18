@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { motion } from 'motion/react';
+import { motion, AnimatePresence } from 'motion/react';
 import { Plus, Settings, CheckCircle2, TrendingDown, Calendar, Award, DollarSign, Clock, ChevronRight, Pencil, HelpCircle, Flame, Trophy } from 'lucide-react';
 import { useAuth } from './AuthContext';
 import { useDebt } from './DebtContext';
@@ -11,9 +11,19 @@ import DebtDistributionChart from './DebtDistributionChart';
 
 export default function Dashboard({ onOpenMenu, onEditDebt }: { onOpenMenu: () => void, onEditDebt: (debt: any) => void }) {
   const { user, updateHabits } = useAuth();
-  const { debts, milestones, stats } = useDebt();
+  const { debts, milestones, stats, updateMilestone } = useDebt();
   const [affirmation, setAffirmation] = useState('');
   const [streaks, setStreaks] = useState({ current: 0, longest: 0 });
+  const [celebratingMilestoneId, setCelebratingMilestoneId] = useState<string | null>(null);
+
+  const handleCompleteMilestone = async (id: string) => {
+    setCelebratingMilestoneId(id);
+    // Wait for animation before actually updating (or update after)
+    setTimeout(async () => {
+      await updateMilestone(id, { completed: true, completedAt: new Date().toISOString() });
+      setCelebratingMilestoneId(null);
+    }, 1500);
+  };
 
   useEffect(() => {
     if (!user) return;
@@ -318,7 +328,34 @@ export default function Dashboard({ onOpenMenu, onEditDebt }: { onOpenMenu: () =
           </div>
         </div>
 
-        <div className="bg-gray-50 dark:bg-gray-900 p-8 rounded-2xl space-y-6">
+        <div className="bg-gray-50 dark:bg-gray-900 p-8 rounded-2xl space-y-6 relative overflow-hidden">
+          <AnimatePresence>
+            {celebratingMilestoneId === stats.nextMilestone?.id && (
+              <motion.div 
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="absolute inset-0 z-20 bg-white/40 dark:bg-black/40 backdrop-blur-[2px] flex flex-col items-center justify-center space-y-4"
+              >
+                <motion.div
+                  initial={{ scale: 0, rotate: -45 }}
+                  animate={{ scale: 1, rotate: 0 }}
+                  transition={{ type: "spring", damping: 12, stiffness: 200 }}
+                  className="p-4 bg-green-500 rounded-full shadow-lg shadow-green-500/50"
+                >
+                  <CheckCircle2 className="w-12 h-12 text-white" />
+                </motion.div>
+                <motion.p 
+                  initial={{ y: 20, opacity: 0 }}
+                  animate={{ y: 0, opacity: 1 }}
+                  className="text-lg font-bold text-green-600 dark:text-green-400 font-mono uppercase tracking-widest"
+                >
+                  Goal Achieved!
+                </motion.p>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
           <div className="flex justify-between items-center">
             <h3 className="text-sm font-mono text-gray-500 uppercase tracking-widest">Next Milestone</h3>
             {milestones.length > 0 && (
@@ -339,16 +376,70 @@ export default function Dashboard({ onOpenMenu, onEditDebt }: { onOpenMenu: () =
           )}
 
           {stats.nextMilestone ? (
-            <div className="space-y-6">
+            <div className={cn(
+              "space-y-6 transition-all duration-500",
+              celebratingMilestoneId === stats.nextMilestone.id ? "scale-95 opacity-50 grayscale" : ""
+            )}>
               <div className="space-y-2">
-                <p className="text-2xl font-medium text-black dark:text-white">{stats.nextMilestone.title}</p>
-                <p className="text-gray-600 dark:text-gray-400">{stats.nextMilestone.description}</p>
+                <div className="flex items-center justify-between">
+                  <p className="text-2xl font-medium text-black dark:text-white">{stats.nextMilestone.title}</p>
+                  <div className="flex items-center gap-2">
+                    {stats.nextMilestone.isRecurring && (
+                      <span className="text-[10px] bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 px-2 py-0.5 rounded-full font-mono uppercase tracking-widest">
+                        Recurring {stats.nextMilestone.frequency}
+                      </span>
+                    )}
+                    <button 
+                      onClick={() => stats.nextMilestone && handleCompleteMilestone(stats.nextMilestone.id)}
+                      className="p-2 text-gray-300 hover:text-green-500 transition-colors"
+                      title="Mark as Complete"
+                    >
+                      <CheckCircle2 className="w-6 h-6" />
+                    </button>
+                  </div>
+                </div>
+                
+                {stats.nextMilestone.targetValue !== undefined && stats.nextMilestone.currentValue !== undefined && (
+                  <div className="pt-2 space-y-2">
+                    <div className="flex justify-between items-end">
+                      <p className="text-[10px] font-mono text-gray-400 uppercase tracking-widest">Progress</p>
+                      <p className="text-xl font-bold text-blue-500">
+                        {Math.round((stats.nextMilestone.currentValue / stats.nextMilestone.targetValue) * 100)}%
+                      </p>
+                    </div>
+                    <div className="h-2 w-full bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden">
+                      <motion.div 
+                        initial={{ width: 0 }}
+                        animate={{ width: `${Math.min(100, (stats.nextMilestone.currentValue / stats.nextMilestone.targetValue) * 100)}%` }}
+                        className="h-full bg-blue-500"
+                      />
+                    </div>
+                    <div className="flex justify-between items-center text-[10px] font-mono text-gray-500">
+                      <span>{formatCurrency(stats.nextMilestone.currentValue, user?.settings.currency, user?.settings.locale)} / {formatCurrency(stats.nextMilestone.targetValue, user?.settings.currency, user?.settings.locale)}</span>
+                      <button 
+                        onClick={() => {
+                          const amount = prompt("Enter progress toward this goal:", stats.nextMilestone?.currentValue?.toString());
+                          if (amount !== null && stats.nextMilestone) {
+                            updateMilestone(stats.nextMilestone.id, { currentValue: parseFloat(amount) || 0 });
+                          }
+                        }}
+                        className="text-blue-500 hover:text-blue-600 font-bold uppercase tracking-tighter"
+                      >
+                        Log Progress
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <p className="text-gray-600 dark:text-gray-400 mt-2">{stats.nextMilestone.description}</p>
+                
                 {stats.nextMilestone.notes && (
                   <div className="mt-4 p-4 bg-white dark:bg-black rounded-xl border border-gray-100 dark:border-gray-800">
                     <p className="text-[10px] font-mono text-gray-400 uppercase mb-2 tracking-widest">Goal Notes</p>
                     <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">{stats.nextMilestone.notes}</p>
                   </div>
                 )}
+                
                 {stats.nextMilestone.targetDate && (
                   <div className="flex items-center gap-2 text-sm text-gray-500 mt-4">
                     <Calendar className="w-4 h-4" />

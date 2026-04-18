@@ -168,7 +168,29 @@ export function DebtProvider({ children }: { children: React.ReactNode }) {
   const updateMilestone = async (id: string, milestone: Partial<Milestone>) => {
     if (!user) return;
     const milestoneRef = doc(db, 'users', user.uid, 'milestones', id);
-    const cleanMilestone = Object.fromEntries(Object.entries(milestone).filter(([_, v]) => v !== undefined));
+    const existingMilestone = milestones.find(m => m.id === id);
+    
+    if (!existingMilestone) return;
+
+    let updatedFields = { ...milestone };
+
+    // Handle Recurring logic
+    if (milestone.completed === true && existingMilestone.isRecurring) {
+      // If completing a recurring milestone, we reset it for the next period
+      updatedFields.completed = false;
+      updatedFields.currentValue = 0;
+      updatedFields.lastResetAt = new Date().toISOString();
+      
+      if (existingMilestone.targetDate) {
+        const nextDate = new Date(existingMilestone.targetDate);
+        if (existingMilestone.frequency === 'monthly') nextDate.setMonth(nextDate.getMonth() + 1);
+        else if (existingMilestone.frequency === 'quarterly') nextDate.setMonth(nextDate.getMonth() + 3);
+        else if (existingMilestone.frequency === 'yearly') nextDate.setFullYear(nextDate.getFullYear() + 1);
+        updatedFields.targetDate = nextDate.toISOString().split('T')[0];
+      }
+    }
+
+    const cleanMilestone = Object.fromEntries(Object.entries(updatedFields).filter(([_, v]) => v !== undefined));
     try {
       await updateDoc(milestoneRef, cleanMilestone);
     } catch (error) {

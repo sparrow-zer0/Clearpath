@@ -4,9 +4,10 @@ import { X, CreditCard, Award, Settings, LogOut, Moon, Sun, Plus, Trash2, Chevro
 import { useAuth } from './AuthContext';
 import { useDebt } from './DebtContext';
 import { useTheme } from './ThemeContext';
-import { formatCurrency, cn, sortMilestones } from '../lib/utils';
+import { formatCurrency, cn, sortMilestones, sanitizeInput } from '../lib/utils';
 import { DebtCategory, Debt } from '../types';
 import { calculateIndividualMonths } from '../services/calculationEngine';
+import { SUPPORTED_CURRENCIES } from '../constants';
 
 export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: boolean, onClose: () => void, initialDebtToEdit?: any }) {
   const { user, logout, updateSettings } = useAuth();
@@ -37,10 +38,15 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
   });
 
   const [newMilestone, setNewMilestone] = useState({
+    id: '',
     title: '',
     description: '',
     notes: '',
-    targetDate: ''
+    targetDate: '',
+    targetValue: '',
+    currentValue: '',
+    isRecurring: false,
+    frequency: 'monthly' as 'monthly' | 'quarterly' | 'yearly',
   });
 
   const handleAddDebt = async (e: React.FormEvent) => {
@@ -64,7 +70,7 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
     }
 
     const debtData = {
-      creditorName: newDebt.creditorName,
+      creditorName: sanitizeInput(newDebt.creditorName),
       category: newDebt.category || 'other',
       startingBalance,
       currentBalance,
@@ -113,33 +119,41 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
 
   const handleMilestoneSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const milestoneData = {
+      title: sanitizeInput(newMilestone.title),
+      description: sanitizeInput(newMilestone.description),
+      notes: sanitizeInput(newMilestone.notes),
+      targetDate: newMilestone.targetDate || undefined,
+      targetValue: newMilestone.targetValue ? parseFloat(newMilestone.targetValue) : undefined,
+      currentValue: newMilestone.currentValue ? parseFloat(newMilestone.currentValue) : undefined,
+      isRecurring: newMilestone.isRecurring,
+      frequency: newMilestone.isRecurring ? newMilestone.frequency : undefined,
+    };
+
     if (editingMilestoneId) {
-      await updateMilestone(editingMilestoneId, {
-        title: newMilestone.title,
-        description: newMilestone.description,
-        notes: newMilestone.notes,
-        targetDate: newMilestone.targetDate || undefined,
-      });
+      await updateMilestone(editingMilestoneId, milestoneData);
       setEditingMilestoneId(null);
     } else {
       await addMilestone({
-        title: newMilestone.title,
-        description: newMilestone.description,
-        notes: newMilestone.notes,
+        ...milestoneData,
         type: 'user',
-        targetDate: newMilestone.targetDate || undefined,
       });
     }
-    setNewMilestone({ title: '', description: '', notes: '', targetDate: '' });
+    setNewMilestone({ id: '', title: '', description: '', notes: '', targetDate: '', targetValue: '', currentValue: '', isRecurring: false, frequency: 'monthly' });
   };
 
   const startEditingMilestone = (m: any) => {
     setEditingMilestoneId(m.id);
     setNewMilestone({
+      id: m.id,
       title: m.title,
       description: m.description || '',
       notes: m.notes || '',
-      targetDate: m.targetDate || ''
+      targetDate: m.targetDate || '',
+      targetValue: m.targetValue?.toString() || '',
+      currentValue: m.currentValue?.toString() || '',
+      isRecurring: m.isRecurring || false,
+      frequency: m.frequency || 'monthly',
     });
     // Scroll to form
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -147,7 +161,7 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
 
   const cancelEditingMilestone = () => {
     setEditingMilestoneId(null);
-    setNewMilestone({ title: '', description: '', notes: '', targetDate: '' });
+    setNewMilestone({ id: '', title: '', description: '', notes: '', targetDate: '', targetValue: '', currentValue: '', isRecurring: false, frequency: 'monthly' });
   };
 
   return (
@@ -442,6 +456,53 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
                         />
                       </div>
                     </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      <div className="space-y-2">
+                        <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">Target Value (Optional)</label>
+                        <input 
+                          type="number"
+                          value={newMilestone.targetValue}
+                          onChange={e => setNewMilestone({ ...newMilestone, targetValue: e.target.value })}
+                          className="w-full bg-white dark:bg-black border border-gray-200 dark:border-gray-800 p-3 rounded-xl focus:outline-none focus:border-black dark:focus:border-white"
+                          placeholder="0.00"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">Current Value (Optional)</label>
+                        <input 
+                          type="number"
+                          value={newMilestone.currentValue}
+                          onChange={e => setNewMilestone({ ...newMilestone, currentValue: e.target.value })}
+                          className="w-full bg-white dark:bg-black border border-gray-200 dark:border-gray-800 p-3 rounded-xl focus:outline-none focus:border-black dark:focus:border-white"
+                          placeholder="0.00"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-6 p-4 bg-white dark:bg-black border border-gray-200 dark:border-gray-800 rounded-xl">
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input 
+                          type="checkbox"
+                          checked={newMilestone.isRecurring}
+                          onChange={e => setNewMilestone({ ...newMilestone, isRecurring: e.target.checked })}
+                          className="w-4 h-4 rounded border-gray-300 text-black focus:ring-black"
+                        />
+                        <span className="text-sm font-medium">Recurring Goal</span>
+                      </label>
+
+                      {newMilestone.isRecurring && (
+                        <select 
+                          value={newMilestone.frequency}
+                          onChange={e => setNewMilestone({ ...newMilestone, frequency: e.target.value as any })}
+                          className="bg-transparent text-sm font-mono uppercase tracking-widest outline-none cursor-pointer"
+                        >
+                          <option value="monthly">Monthly</option>
+                          <option value="quarterly">Quarterly</option>
+                          <option value="yearly">Yearly</option>
+                        </select>
+                      )}
+                    </div>
                     <div className="space-y-2">
                       <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">Description</label>
                       <textarea 
@@ -484,16 +545,57 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
                           >
                             {m.completed ? <CheckCircle2 className="w-6 h-6" /> : <Circle className="w-6 h-6" />}
                           </button>
-                          <div className="flex-1">
-                            <p className={cn("font-medium", m.completed && "line-through text-gray-400")}>{m.title}</p>
-                            <p className="text-sm text-gray-500">
-                              {m.type === 'auto' ? 'Automatic' : 'User Goal'}
-                              {m.targetDate && !m.completed && (
-                                <span className="ml-2 text-xs font-mono text-purple-500">
-                                  • {m.type === 'auto' ? 'Est.' : 'Target'} {new Date(m.targetDate).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}
-                                </span>
-                              )}
-                            </p>
+                          <div className="flex-1 space-y-3">
+                            <div>
+                              <p className={cn("font-medium", m.completed && "line-through text-gray-400")}>{m.title}</p>
+                              <p className="text-sm text-gray-500">
+                                {m.type === 'auto' ? 'Automatic' : 'User Goal'}
+                                {m.isRecurring && (
+                                  <span className="ml-2 text-[10px] bg-blue-50 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 px-1.5 py-0.5 rounded font-mono uppercase tracking-tighter">
+                                    Recurring {m.frequency}
+                                  </span>
+                                )}
+                                {m.targetDate && !m.completed && (
+                                  <span className="ml-2 text-xs font-mono text-purple-500">
+                                    • {m.type === 'auto' ? 'Est.' : 'Target'} {new Date(m.targetDate).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}
+                                  </span>
+                                )}
+                              </p>
+                            </div>
+
+                            {m.targetValue !== undefined && m.currentValue !== undefined && (
+                              <div className="space-y-1.5">
+                                <div className="flex justify-between text-[10px] font-mono uppercase tracking-widest text-gray-400">
+                                  <span>Progress</span>
+                                  <span>{Math.round((m.currentValue / m.targetValue) * 100)}%</span>
+                                </div>
+                                <div className="h-1.5 bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden">
+                                  <motion.div 
+                                    initial={{ width: 0 }}
+                                    animate={{ width: `${Math.min(100, (m.currentValue / m.targetValue) * 100)}%` }}
+                                    className={cn(
+                                      "h-full rounded-full transition-all duration-1000",
+                                      (m.currentValue / m.targetValue) >= 1 ? "bg-green-500" : "bg-blue-500"
+                                    )}
+                                  />
+                                </div>
+                                <div className="flex justify-between items-center text-[10px] font-mono text-gray-500">
+                                  <span>{formatCurrency(m.currentValue, user?.settings.currency, user?.settings.locale)} / {formatCurrency(m.targetValue, user?.settings.currency, user?.settings.locale)}</span>
+                                  <button 
+                                    onClick={() => {
+                                      const amount = prompt("Enter new current value:", m.currentValue.toString());
+                                      if (amount !== null) {
+                                        updateMilestone(m.id, { currentValue: parseFloat(amount) || 0 });
+                                      }
+                                    }}
+                                    className="text-blue-500 hover:text-blue-600 font-bold uppercase tracking-tighter"
+                                  >
+                                    Update Value
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+
                             {m.description && <p className="text-xs text-gray-400 mt-1 line-clamp-1">{m.description}</p>}
                             {m.notes && (
                               <div className="mt-2 p-2 bg-gray-50 dark:bg-gray-900 rounded-lg border border-gray-100 dark:border-gray-800">
@@ -579,6 +681,28 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
                               <Monitor className="w-3.5 h-3.5" /> System
                             </button>
                           </div>
+                        </div>
+                        <div className="space-y-2">
+                          <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">Base Currency</label>
+                          <select 
+                            value={user?.settings.currency}
+                            onChange={e => {
+                              const selected = SUPPORTED_CURRENCIES.find(c => c.code === e.target.value);
+                              if (selected) {
+                                updateSettings({ 
+                                  currency: selected.code,
+                                  locale: selected.locale 
+                                });
+                              }
+                            }}
+                            className="w-full bg-gray-100 dark:bg-gray-800 border border-transparent focus:border-black dark:focus:border-white p-3 rounded-xl focus:outline-none text-sm"
+                          >
+                            {SUPPORTED_CURRENCIES.map(c => (
+                              <option key={c.code} value={c.code}>
+                                {c.code} ({c.symbol}) - {c.name}
+                              </option>
+                            ))}
+                          </select>
                         </div>
                         <div className="space-y-2">
                           <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">Debt Payoff Strategy</label>

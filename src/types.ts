@@ -95,8 +95,13 @@ export interface Milestone {
   notes?: string;
   type: MilestoneType;
   targetDate?: string;
+  targetValue?: number;
+  currentValue?: number;
+  isRecurring?: boolean;
+  frequency?: 'monthly' | 'quarterly' | 'yearly';
   completed: boolean;
   completedAt?: string;
+  lastResetAt?: string;
 }
 
 export interface CategoryDistribution {

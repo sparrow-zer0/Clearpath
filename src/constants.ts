@@ -40,6 +40,17 @@ export const FINANCIAL_AFFIRMATIONS = [
   "I am the master of my own momentum."
 ];
 
+export const SUPPORTED_CURRENCIES = [
+  { code: 'USD', symbol: '$', locale: 'en-US', name: 'US Dollar' },
+  { code: 'EUR', symbol: '€', locale: 'de-DE', name: 'Euro' },
+  { code: 'GBP', symbol: '£', locale: 'en-GB', name: 'British Pound' },
+  { code: 'CAD', symbol: 'CA$', locale: 'en-CA', name: 'Canadian Dollar' },
+  { code: 'AUD', symbol: 'A$', locale: 'en-AU', name: 'Australian Dollar' },
+  { code: 'JPY', symbol: '¥', locale: 'ja-JP', name: 'Japanese Yen' },
+  { code: 'MXN', symbol: '$', locale: 'es-MX', name: 'Mexican Peso' },
+  { code: 'BRL', symbol: 'R$', locale: 'pt-BR', name: 'Brazilian Real' },
+];
+
 export const DEFAULT_SETTINGS = {
   locale: 'en-US',
   language: 'en',

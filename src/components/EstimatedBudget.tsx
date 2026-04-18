@@ -7,7 +7,7 @@ import { useDebt } from './DebtContext';
 import { useTheme } from './ThemeContext';
 import { db, collection, query, orderBy, limit, getDocs } from '../firebase';
 import { calculatePayoffStats } from '../services/calculationEngine';
-import { formatCurrency, cn } from '../lib/utils';
+import { formatCurrency, cn, sanitizeInput } from '../lib/utils';
 import { handleFirestoreError, OperationType } from '../lib/firestoreErrors';
 import { DEFAULT_BUDGET } from '../constants';
 
@@ -156,7 +156,7 @@ export default function EstimatedBudget() {
       if (cat.id === id) {
         return {
           ...cat,
-          [field]: field === 'amount' ? (parseFloat(value) || 0) : value
+          [field]: field === 'amount' ? (parseFloat(value) || 0) : sanitizeInput(value)
         };
       }
       return cat;
@@ -753,20 +753,20 @@ export default function EstimatedBudget() {
       )}
 
       {/* Live-Updating Footer */}
-      <footer className="fixed bottom-0 left-0 right-0 bg-black dark:bg-white text-white dark:text-black p-6 z-30 shadow-2xl">
+      <footer className="fixed bottom-0 left-0 right-0 bg-white dark:bg-black border-t border-gray-100 dark:border-gray-800 p-6 z-30 shadow-[0_-10px_40px_-15px_rgba(0,0,0,0.1)]">
         <div className="max-w-4xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
           <div className="flex items-center gap-3">
-            <div className="p-2 bg-white/10 dark:bg-black/10 rounded-lg">
+            <div className="p-2 bg-gray-100 dark:bg-gray-800 rounded-lg text-black dark:text-white">
               <TrendingUp className="w-5 h-5" />
             </div>
             <div>
-              <p className="text-[10px] font-mono uppercase tracking-widest opacity-60">Potential Debt Payoff Power</p>
-              <p className="text-2xl font-bold">{formatCurrency(Math.max(0, payoffPower))}</p>
+              <p className="text-[10px] font-mono uppercase tracking-widest opacity-60 text-gray-500">Potential Debt Payoff Power</p>
+              <p className="text-2xl font-bold text-black dark:text-white">{formatCurrency(Math.max(0, payoffPower))}</p>
             </div>
           </div>
           <div className="text-right hidden md:block">
-            <p className="text-[10px] font-mono uppercase tracking-widest opacity-60">Monthly Income</p>
-            <p className="text-lg font-medium">{formatCurrency(budget.monthlyIncome)}</p>
+            <p className="text-[10px] font-mono uppercase tracking-widest opacity-60 text-gray-500">Monthly Income</p>
+            <p className="text-lg font-medium text-black dark:text-white">{formatCurrency(budget.monthlyIncome)}</p>
           </div>
         </div>
       </footer>
@@ -873,7 +873,7 @@ function BudgetInput({
       </div>
       <div className={cn(
         "relative flex items-center rounded-2xl border transition-all",
-        highlight ? "bg-black dark:bg-white border-black dark:border-white" : 
+        highlight ? "bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800 focus-within:border-blue-500" : 
         status === 'green' ? "bg-green-50 dark:bg-green-900/10 border-green-200 dark:border-green-800 focus-within:border-green-500" :
         status === 'yellow' ? "bg-yellow-50 dark:bg-yellow-900/10 border-yellow-200 dark:border-yellow-800 focus-within:border-yellow-500" :
         status === 'red' ? "bg-red-50 dark:bg-red-900/10 border-red-200 dark:border-red-800 focus-within:border-red-500" :
@@ -882,7 +882,7 @@ function BudgetInput({
       )}>
         <Icon className={cn(
           "absolute left-4 w-4 h-4",
-          highlight ? "text-white dark:text-black" : 
+          highlight ? "text-blue-600 dark:text-blue-400" : 
           status === 'green' ? "text-green-500" :
           status === 'yellow' ? "text-yellow-500" :
           status === 'red' ? "text-red-500" :
@@ -896,7 +896,7 @@ function BudgetInput({
           placeholder="0.00"
           className={cn(
             "w-full bg-transparent py-4 pl-11 pr-4 text-lg font-medium outline-none",
-            highlight ? "text-white dark:text-black placeholder:text-white/40 dark:placeholder:text-black/40" : "text-black dark:text-white",
+            highlight ? "text-blue-700 dark:text-blue-300 placeholder:text-blue-300 dark:placeholder:text-blue-700" : "text-black dark:text-white",
             readOnly && "cursor-default"
           )}
         />

@@ -39,6 +39,16 @@ export function sortMilestones(milestones: Milestone[]) {
   });
 }
 
+export function sanitizeInput(input: string): string {
+  if (!input) return '';
+  // Strip HTML tags completely
+  let sanitized = input.replace(/<[^>]*>?/gm, '');
+  // Remove potential script injection patterns
+  sanitized = sanitized.replace(/javascript:/gi, '');
+  sanitized = sanitized.replace(/onclick|onerror|onmouseover|onload/gi, '');
+  return sanitized.trim();
+}
+
 export function formatCurrency(amount: number, currency: string = 'USD', locale: string = 'en-US') {
   return new Intl.NumberFormat(locale, {
     style: 'currency',
