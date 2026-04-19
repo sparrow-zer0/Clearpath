@@ -151,6 +151,30 @@ export function calculatePayoffStats(
   const nextMilestone = sortMilestones(milestones).find(m => !m.completed) || null;
   const totalProgress = totalStartingBalance > 0 ? (totalPaid / totalStartingBalance) * 100 : 0;
 
+  // Calculate Savings Goals Projections
+  const savingsGoalsStats = milestones
+    .filter(m => m.type === 'savings' && !m.completed)
+    .map(goal => {
+      const target = goal.targetValue || 0;
+      const current = goal.currentValue || 0;
+      const needed = Math.max(0, target - current);
+      const monthly = goal.monthlyAllocation || 0;
+      const monthsToTarget = monthly > 0 ? Math.ceil(needed / monthly) : Infinity;
+      
+      let estimatedTargetDate = null;
+      if (monthsToTarget !== Infinity) {
+        const date = new Date(stableStartDate);
+        date.setMonth(date.getMonth() + monthsToTarget);
+        estimatedTargetDate = date.toISOString();
+      }
+      
+      return {
+        id: goal.id,
+        monthsToTarget,
+        estimatedTargetDate
+      };
+    });
+
   return {
     totalDebt,
     totalPaid,
@@ -160,7 +184,8 @@ export function calculatePayoffStats(
     totalProgress,
     projection,
     categoryDistribution,
-    debtPayoffMonths: Object.fromEntries(simulatedDebts.map(d => [d.id, d.remainingTerm || 0]))
+    debtPayoffMonths: Object.fromEntries(simulatedDebts.map(d => [d.id, d.remainingTerm || 0])),
+    savingsGoalsStats
   };
 }
 

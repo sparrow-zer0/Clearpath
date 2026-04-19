@@ -13,8 +13,8 @@ import { handleFirestoreError, OperationType } from '../lib/firestoreErrors';
 import { DEFAULT_BUDGET } from '../constants';
 
 export default function EstimatedBudget() {
-  const { user, updateBudget } = useAuth();
-  const { debts, milestones } = useDebt();
+  const { user, updateBudget, updateSettings } = useAuth();
+  const { debts, milestones, updateMilestone } = useDebt();
   const { theme } = useTheme();
   const [budget, setBudget] = useState(user?.budget || DEFAULT_BUDGET);
   const [history, setHistory] = useState<any[]>([]);
@@ -179,7 +179,11 @@ export default function EstimatedBudget() {
 
   const totalEssentials = budget.housing + budget.utilities + budget.insurance + budget.transportation + budget.minimums;
   const totalCustomCategories = (budget.customCategories || []).reduce((acc, cat) => acc + cat.amount, 0);
-  const totalLifestyle = budget.food + budget.subscriptions + budget.fun + budget.emergencyFund + budget.buffer + totalCustomCategories;
+  
+  const savingsMilestones = milestones.filter(m => m.type === 'savings' && !m.completed);
+  const totalSavingsAllocations = savingsMilestones.reduce((acc, m) => acc + (m.monthlyAllocation || 0), 0);
+
+  const totalLifestyle = budget.food + budget.subscriptions + budget.fun + budget.emergencyFund + budget.buffer + totalCustomCategories + totalSavingsAllocations;
   const totalExpenses = totalEssentials + totalLifestyle;
   const payoffPower = budget.monthlyIncome - totalExpenses;
 
@@ -188,12 +192,16 @@ export default function EstimatedBudget() {
       name: 'Essentials', 
       value: totalEssentials, 
       color: theme === 'dark' ? '#ffab05' : '#1e293b' 
-      //color: theme === 'dark' ? '#cbd5e1' : '#1e293b' 
     },
     { 
       name: 'Lifestyle', 
-      value: totalLifestyle, 
+      value: totalLifestyle - totalSavingsAllocations, 
       color: theme === 'dark' ? '#60a5fa' : '#3b82f6' 
+    },
+    { 
+      name: 'Savings Goals', 
+      value: totalSavingsAllocations, 
+      color: theme === 'dark' ? '#10b981' : '#059669' 
     }
   ].filter(item => item.value > 0);
 
@@ -380,6 +388,26 @@ export default function EstimatedBudget() {
               status={getFieldStatus(budget.buffer, 0.05)}
             />
 
+            {/* Savings Goals */}
+            {savingsMilestones.length > 0 && (
+              <div className="pt-4 space-y-4">
+                <p className="text-xs font-mono text-gray-500 uppercase tracking-widest flex items-center gap-2">
+                  <TrendingUp className="w-3 h-3" />
+                  Savings Goals Allocations
+                </p>
+                {savingsMilestones.map(m => (
+                  <BudgetInput 
+                    key={m.id}
+                    label={m.title}
+                    value={m.monthlyAllocation || 0}
+                    onChange={(v) => updateMilestone(m.id, { monthlyAllocation: parseFloat(v) || 0 })}
+                    tooltip={`Monthly contribution towards your "${m.title}" goal.`}
+                    status="green"
+                  />
+                ))}
+              </div>
+            )}
+
             {/* Custom Categories */}
             {budget.customCategories?.map((cat) => (
               <CustomBudgetInput 
@@ -495,11 +523,53 @@ export default function EstimatedBudget() {
               </div>
               <div className="space-y-1">
                 <p className="text-xs font-mono text-gray-400 uppercase">Total Lifestyle</p>
-                <p className="text-2xl font-medium">{formatCurrency(totalLifestyle)}</p>
+                <p className="text-2xl font-medium">{formatCurrency(totalLifestyle - totalSavingsAllocations)}</p>
+              </div>
+              <div className="space-y-1 text-emerald-600 dark:text-emerald-400">
+                <p className="text-xs font-mono opacity-60 uppercase">Savings Allocations</p>
+                <p className="text-2xl font-medium">{formatCurrency(totalSavingsAllocations)}</p>
               </div>
               <div className="space-y-1">
                 <p className="text-xs font-mono text-gray-400 uppercase">Total Expenses</p>
                 <p className="text-2xl font-medium">{formatCurrency(totalExpenses)}</p>
+              </div>
+
+              <div className="pt-4 mt-4 border-t border-gray-100 dark:border-gray-800 space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Zap className="w-4 h-4 text-purple-500" />
+                    <p className="text-sm font-medium">Debt Payoff Boost</p>
+                    <div className="group relative">
+                      <HelpCircle className="w-3 h-3 text-gray-400 cursor-help" />
+                      <div className="absolute bottom-full left-0 mb-2 w-64 p-3 bg-black text-white text-[10px] rounded-xl opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50">
+                        This is your "Extra Payment" set in your strategy. Any surplus you find in your budget can be directed here to speed up your debt payoff!
+                      </div>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-xs font-mono text-gray-400">Available Surplus: {formatCurrency(Math.max(0, payoffPower))}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-4">
+                  <input 
+                    type="range"
+                    min="0"
+                    max={Math.max(2000, (user?.settings.extraPayment || 0) + (payoffPower > 0 ? payoffPower : 500))}
+                    step="10"
+                    value={user?.settings.extraPayment || 0}
+                    onChange={(e) => updateSettings({ extraPayment: parseFloat(e.target.value) || 0 })}
+                    className="flex-1 accent-purple-500 h-1.5 bg-gray-100 dark:bg-gray-800 rounded-full appearance-none cursor-pointer"
+                  />
+                  <div className="flex items-center gap-1 min-w-[100px] justify-end">
+                    <span className="text-xs font-mono text-gray-400">$</span>
+                    <input 
+                      type="number"
+                      value={user?.settings.extraPayment || 0}
+                      onChange={(e) => updateSettings({ extraPayment: parseFloat(e.target.value) || 0 })}
+                      className="w-16 bg-transparent text-sm font-medium border-b border-gray-200 focus:border-purple-500 outline-none p-1 text-right"
+                    />
+                  </div>
+                </div>
               </div>
             </div>
           </div>

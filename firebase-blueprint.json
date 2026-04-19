@@ -50,19 +50,26 @@
     },
     "Milestone": {
       "title": "Milestone",
-      "description": "A financial milestone or goal",
+      "description": "A financial milestone or savings goal",
       "type": "object",
       "properties": {
         "id": { "type": "string" },
         "userId": { "type": "string" },
         "title": { "type": "string" },
         "description": { "type": "string" },
-        "type": { "type": "string", "enum": ["user", "auto"] },
+        "notes": { "type": "string" },
+        "type": { "type": "string", "enum": ["user", "auto", "savings"] },
         "targetDate": { "type": "string", "format": "date" },
+        "targetValue": { "type": "number" },
+        "currentValue": { "type": "number" },
+        "monthlyAllocation": { "type": "number" },
+        "isRecurring": { "type": "boolean" },
+        "frequency": { "type": "string", "enum": ["monthly", "quarterly", "yearly"] },
         "completed": { "type": "boolean" },
-        "completedAt": { "type": "string", "format": "date-time" }
+        "completedAt": { "type": "string", "format": "date-time" },
+        "lastResetAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["userId", "title", "type"]
+      "required": ["userId", "title", "type", "completed"]
     },
     "BudgetData": {
       "title": "BudgetData",

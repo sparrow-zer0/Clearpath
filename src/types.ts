@@ -85,7 +85,7 @@ export interface Debt {
   createdAt: string;
 }
 
-export type MilestoneType = 'user' | 'auto';
+export type MilestoneType = 'user' | 'auto' | 'savings';
 
 export interface Milestone {
   id: string;
@@ -97,6 +97,7 @@ export interface Milestone {
   targetDate?: string;
   targetValue?: number;
   currentValue?: number;
+  monthlyAllocation?: number;
   isRecurring?: boolean;
   frequency?: 'monthly' | 'quarterly' | 'yearly';
   completed: boolean;
@@ -125,4 +126,9 @@ export interface AggregateStats {
   }[];
   categoryDistribution: CategoryDistribution[];
   debtPayoffMonths?: Record<string, number>;
+  savingsGoalsStats?: {
+    id: string;
+    monthsToTarget: number;
+    estimatedTargetDate: string | null;
+  }[];
 }

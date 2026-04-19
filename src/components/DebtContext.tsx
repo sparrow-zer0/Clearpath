@@ -13,6 +13,7 @@ interface DebtContextType {
   updateDebt: (id: string, debt: Partial<Debt>) => Promise<void>;
   logPayment: (id: string, amount: number) => Promise<void>;
   moveDebt: (id: string, direction: 'up' | 'down') => Promise<void>;
+  reorderDebts: (newDebts: Debt[]) => Promise<void>;
   deleteDebt: (id: string) => Promise<void>;
   addMilestone: (milestone: Omit<Milestone, 'id' | 'userId' | 'completed'> & { completed?: boolean }) => Promise<void>;
   updateMilestone: (id: string, milestone: Partial<Milestone>) => Promise<void>;
@@ -20,6 +21,8 @@ interface DebtContextType {
 }
 
 const DebtContext = createContext<DebtContextType | undefined>(undefined);
+
+const clean = (obj: any) => Object.fromEntries(Object.entries(obj).filter(([_, v]) => v !== undefined));
 
 export function DebtProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
@@ -91,13 +94,14 @@ export function DebtProvider({ children }: { children: React.ReactNode }) {
   const addDebt = async (debt: Omit<Debt, 'id' | 'userId' | 'createdAt'>) => {
     if (!user) return;
     const debtsRef = collection(db, 'users', user.uid, 'debts');
+    const newDebt = {
+      ...debt,
+      userId: user.uid,
+      createdAt: new Date().toISOString(),
+      order: debts.length,
+    };
     try {
-      await addDoc(debtsRef, {
-        ...debt,
-        userId: user.uid,
-        createdAt: new Date().toISOString(),
-        order: debts.length,
-      });
+      await addDoc(debtsRef, clean(newDebt));
     } catch (error) {
       handleFirestoreError(error, OperationType.CREATE, `users/${user.uid}/debts`);
     }
@@ -106,9 +110,8 @@ export function DebtProvider({ children }: { children: React.ReactNode }) {
   const updateDebt = async (id: string, debt: Partial<Debt>) => {
     if (!user) return;
     const debtRef = doc(db, 'users', user.uid, 'debts', id);
-    const cleanDebt = Object.fromEntries(Object.entries(debt).filter(([_, v]) => v !== undefined));
     try {
-      await updateDoc(debtRef, cleanDebt);
+      await updateDoc(debtRef, clean(debt));
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, `users/${user.uid}/debts/${id}`);
     }
@@ -149,6 +152,24 @@ export function DebtProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const reorderDebts = async (newDebts: Debt[]) => {
+    if (!user) return;
+    
+    // Update local state immediately for snappy UI
+    setDebts(newDebts);
+
+    try {
+      const batch = writeBatch(db);
+      newDebts.forEach((debt, index) => {
+        const debtRef = doc(db, 'users', user.uid, 'debts', debt.id);
+        batch.update(debtRef, { order: index });
+      });
+      await batch.commit();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `users/${user.uid}/debts`);
+    }
+  };
+
   const deleteDebt = async (id: string) => {
     if (!user) return;
     const debtRef = doc(db, 'users', user.uid, 'debts', id);
@@ -162,12 +183,13 @@ export function DebtProvider({ children }: { children: React.ReactNode }) {
   const addMilestone = async (milestone: Omit<Milestone, 'id' | 'userId' | 'completed'> & { completed?: boolean }) => {
     if (!user) return;
     const milestonesRef = collection(db, 'users', user.uid, 'milestones');
+    const newMilestone = {
+      completed: false,
+      ...milestone,
+      userId: user.uid,
+    };
     try {
-      await addDoc(milestonesRef, {
-        completed: false,
-        ...milestone,
-        userId: user.uid,
-      });
+      await addDoc(milestonesRef, clean(newMilestone));
     } catch (error) {
       handleFirestoreError(error, OperationType.CREATE, `users/${user.uid}/milestones`);
     }
@@ -198,9 +220,8 @@ export function DebtProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
-    const cleanMilestone = Object.fromEntries(Object.entries(updatedFields).filter(([_, v]) => v !== undefined));
     try {
-      await updateDoc(milestoneRef, cleanMilestone);
+      await updateDoc(milestoneRef, clean(updatedFields));
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, `users/${user.uid}/milestones/${id}`);
     }
@@ -264,7 +285,7 @@ export function DebtProvider({ children }: { children: React.ReactNode }) {
           if (!exists) {
             if (overallProgress >= level) {
               const newDocRef = doc(milestonesRef);
-              batch.set(newDocRef, {
+              batch.set(newDocRef, clean({
                 title,
                 description: `You've paid off ${level}% of your total starting debt!`,
                 type: 'auto',
@@ -272,20 +293,20 @@ export function DebtProvider({ children }: { children: React.ReactNode }) {
                 completedAt: nowIso,
                 targetDate: todayIso,
                 userId: user.uid
-              });
+              }));
               hasChanges = true;
             } else {
               const firstUncompleted = PROGRESS_LEVELS.find(l => !milestoneExists(`Overall: ${l}% Paid`));
               if (level === firstUncompleted) {
                 const newDocRef = doc(milestonesRef);
-                batch.set(newDocRef, {
+                batch.set(newDocRef, clean({
                   title,
                   description: `Targeting ${level}% total debt reduction. You can do it!`,
                   type: 'auto',
                   completed: false,
                   targetDate: estimatedDateSplit || undefined,
                   userId: user.uid
-                });
+                }));
                 hasChanges = true;
               }
               break;
@@ -332,7 +353,7 @@ export function DebtProvider({ children }: { children: React.ReactNode }) {
             if (!exists) {
               if (debtProgress >= level) {
                 const newDocRef = doc(milestonesRef);
-                batch.set(newDocRef, {
+                batch.set(newDocRef, clean({
                   title,
                   description: level === 100 
                     ? `Congratulations! You've completely eliminated your debt with ${debt.creditorName}.`
@@ -342,7 +363,7 @@ export function DebtProvider({ children }: { children: React.ReactNode }) {
                   completedAt: nowIso,
                   targetDate: todayIso,
                   userId: user.uid
-                });
+                }));
                 hasChanges = true;
               } else if (debt.id === currentTargetId) {
                 const firstUncompleted = PROGRESS_LEVELS.find(l => {
@@ -351,14 +372,14 @@ export function DebtProvider({ children }: { children: React.ReactNode }) {
                 });
                 if (level === firstUncompleted) {
                   const newDocRef = doc(milestonesRef);
-                  batch.set(newDocRef, {
+                  batch.set(newDocRef, clean({
                     title,
                     description: `Next goal for ${debt.creditorName}: reach ${level}% payoff.`,
                     type: 'auto',
                     completed: false,
                     targetDate: targetDate,
                     userId: user.uid
-                  });
+                  }));
                   hasChanges = true;
                 }
                 break;
@@ -397,26 +418,26 @@ export function DebtProvider({ children }: { children: React.ReactNode }) {
             if (!exists) {
               if (monthsDiff >= months) {
                 const newDocRef = doc(milestonesRef);
-                batch.set(newDocRef, {
+                batch.set(newDocRef, clean({
                   title: intervalTitle,
                   description: `Incredible! You've stayed debt-free with ${creditorName} for ${months} months.`,
                   type: 'auto',
                   completed: true,
                   completedAt: nowIso,
                   userId: user.uid
-                });
+                }));
                 hasChanges = true;
               } else {
                 const firstUncompleted = intervals.find(i => !milestoneExists(`${creditorName}: ${i} Months Debt-Free!`));
                 if (months === firstUncompleted) {
                   const newDocRef = doc(milestonesRef);
-                  batch.set(newDocRef, {
+                  batch.set(newDocRef, clean({
                     title: intervalTitle,
                     description: `Stay consistent! You're on track for ${months} months debt-free with ${creditorName}.`,
                     type: 'auto',
                     completed: false,
                     userId: user.uid
-                  });
+                  }));
                   hasChanges = true;
                 }
                 break;
@@ -444,7 +465,7 @@ export function DebtProvider({ children }: { children: React.ReactNode }) {
   }, [debts, milestones, user, stats]);
 
   return (
-    <DebtContext.Provider value={{ debts, milestones, stats, addDebt, updateDebt, logPayment, moveDebt, deleteDebt, addMilestone, updateMilestone, deleteMilestone }}>
+    <DebtContext.Provider value={{ debts, milestones, stats, addDebt, updateDebt, logPayment, moveDebt, reorderDebts, deleteDebt, addMilestone, updateMilestone, deleteMilestone }}>
       {children}
     </DebtContext.Provider>
   );

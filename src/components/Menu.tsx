@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { X, CreditCard, Award, Settings, LogOut, Moon, Sun, Plus, Trash2, ChevronRight, Pencil, ChevronUp, ChevronDown, Calculator, CheckCircle2, Circle, Monitor } from 'lucide-react';
+import { motion, AnimatePresence, Reorder } from 'motion/react';
+import { X, CreditCard, Award, Settings, LogOut, Moon, Sun, Plus, Trash2, ChevronRight, Pencil, ChevronUp, ChevronDown, Calculator, CheckCircle2, Circle, Monitor, GripVertical, Info } from 'lucide-react';
 import { useAuth } from './AuthContext';
 import { useDebt } from './DebtContext';
 import { useTheme } from './ThemeContext';
@@ -11,7 +11,7 @@ import { SUPPORTED_CURRENCIES } from '../constants';
 
 export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: boolean, onClose: () => void, initialDebtToEdit?: any }) {
   const { user, logout, updateSettings } = useAuth();
-  const { debts, milestones, addDebt, updateDebt, deleteDebt, addMilestone, deleteMilestone, updateMilestone, moveDebt } = useDebt();
+  const { debts, milestones, addDebt, updateDebt, deleteDebt, addMilestone, deleteMilestone, updateMilestone, moveDebt, reorderDebts } = useDebt();
   const { theme, setTheme } = useTheme();
   const [activeTab, setActiveTab] = useState<'creditors' | 'milestones' | 'settings'>('creditors');
   const [editingMilestoneId, setEditingMilestoneId] = useState<string | null>(null);
@@ -45,8 +45,10 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
     targetDate: '',
     targetValue: '',
     currentValue: '',
+    monthlyAllocation: '',
     isRecurring: false,
     frequency: 'monthly' as 'monthly' | 'quarterly' | 'yearly',
+    type: 'user' as 'user' | 'savings',
   });
 
   const handleAddDebt = async (e: React.FormEvent) => {
@@ -126,8 +128,10 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
       targetDate: newMilestone.targetDate || undefined,
       targetValue: newMilestone.targetValue ? parseFloat(newMilestone.targetValue) : undefined,
       currentValue: newMilestone.currentValue ? parseFloat(newMilestone.currentValue) : undefined,
+      monthlyAllocation: newMilestone.monthlyAllocation ? parseFloat(newMilestone.monthlyAllocation) : undefined,
       isRecurring: newMilestone.isRecurring,
       frequency: newMilestone.isRecurring ? newMilestone.frequency : undefined,
+      type: newMilestone.type,
     };
 
     if (editingMilestoneId) {
@@ -136,10 +140,10 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
     } else {
       await addMilestone({
         ...milestoneData,
-        type: 'user',
+        type: newMilestone.type,
       });
     }
-    setNewMilestone({ id: '', title: '', description: '', notes: '', targetDate: '', targetValue: '', currentValue: '', isRecurring: false, frequency: 'monthly' });
+    setNewMilestone({ id: '', title: '', description: '', notes: '', targetDate: '', targetValue: '', currentValue: '', monthlyAllocation: '', isRecurring: false, frequency: 'monthly', type: 'user' });
   };
 
   const startEditingMilestone = (m: any) => {
@@ -152,8 +156,10 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
       targetDate: m.targetDate || '',
       targetValue: m.targetValue?.toString() || '',
       currentValue: m.currentValue?.toString() || '',
+      monthlyAllocation: m.monthlyAllocation?.toString() || '',
       isRecurring: m.isRecurring || false,
       frequency: m.frequency || 'monthly',
+      type: m.type || 'user',
     });
     // Scroll to form
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -161,7 +167,7 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
 
   const cancelEditingMilestone = () => {
     setEditingMilestoneId(null);
-    setNewMilestone({ id: '', title: '', description: '', notes: '', targetDate: '', targetValue: '', currentValue: '', isRecurring: false, frequency: 'monthly' });
+    setNewMilestone({ id: '', title: '', description: '', notes: '', targetDate: '', targetValue: '', currentValue: '', monthlyAllocation: '', isRecurring: false, frequency: 'monthly', type: 'user' });
   };
 
   return (
@@ -368,27 +374,23 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
                 </div>
 
                 <div className="space-y-4">
-                    <h3 className="text-sm font-mono text-gray-500 uppercase tracking-widest">Manage Creditors</h3>
-                    {debts.map((debt, index) => (
-                      <div key={debt.id} className="flex justify-between items-center p-4 border border-gray-100 dark:border-gray-800 rounded-xl">
+                  <h3 className="text-sm font-mono text-gray-500 uppercase tracking-widest">Payoff Priority</h3>
+                  <p className="text-xs text-gray-400 -mt-2">Drag handles to manually adjust your payoff sequence.</p>
+                  <Reorder.Group 
+                    axis="y" 
+                    values={debts} 
+                    onReorder={reorderDebts}
+                    className="space-y-4"
+                  >
+                    {debts.map((debt) => (
+                      <Reorder.Item 
+                        key={debt.id} 
+                        value={debt}
+                        className="flex justify-between items-center p-4 bg-white dark:bg-black border border-gray-100 dark:border-gray-800 rounded-xl shadow-sm cursor-default active:shadow-md transition-shadow"
+                      >
                         <div className="flex items-center gap-4">
-                          <div className="flex flex-col gap-1">
-                            <button 
-                              onClick={() => moveDebt(debt.id, 'up')}
-                              disabled={index === 0}
-                              className="p-1 text-gray-400 hover:text-black dark:hover:text-white disabled:opacity-20 transition-colors"
-                              title="Move Up"
-                            >
-                              <ChevronUp className="w-4 h-4" />
-                            </button>
-                            <button 
-                              onClick={() => moveDebt(debt.id, 'down')}
-                              disabled={index === debts.length - 1}
-                              className="p-1 text-gray-400 hover:text-black dark:hover:text-white disabled:opacity-20 transition-colors"
-                              title="Move Down"
-                            >
-                              <ChevronDown className="w-4 h-4" />
-                            </button>
+                          <div className="p-2 -ml-2 text-gray-300 cursor-grab active:cursor-grabbing hover:text-black dark:hover:text-white transition-colors">
+                            <GripVertical className="w-5 h-5" />
                           </div>
                           <div>
                             <p className="font-medium">{debt.creditorName}</p>
@@ -412,11 +414,12 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
                             <Trash2 className="w-5 h-5" />
                           </button>
                         </div>
-                      </div>
+                      </Reorder.Item>
                     ))}
-                  </div>
+                  </Reorder.Group>
                 </div>
-              )}
+              </div>
+            )}
 
               {activeTab === 'milestones' && (
                 <div className="space-y-12">
@@ -447,12 +450,36 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
                         />
                       </div>
                       <div className="space-y-2">
+                        <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">Type</label>
+                        <select 
+                          value={newMilestone.type}
+                          onChange={e => setNewMilestone({ ...newMilestone, type: e.target.value as any })}
+                          className="w-full bg-white dark:bg-black border border-gray-200 dark:border-gray-800 p-3 rounded-xl focus:outline-none focus:border-black dark:focus:border-white"
+                        >
+                          <option value="user">Standard Milestone</option>
+                          <option value="savings">Savings Goal</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      <div className="space-y-2">
                         <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">Target Date (Optional)</label>
                         <input 
                           type="date"
                           value={newMilestone.targetDate}
                           onChange={e => setNewMilestone({ ...newMilestone, targetDate: e.target.value })}
                           className="w-full bg-white dark:bg-black border border-gray-200 dark:border-gray-800 p-3 rounded-xl focus:outline-none focus:border-black dark:focus:border-white"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">Monthly Allocation {newMilestone.type !== 'savings' && '(Optional)'}</label>
+                        <input 
+                          type="number"
+                          value={newMilestone.monthlyAllocation}
+                          onChange={e => setNewMilestone({ ...newMilestone, monthlyAllocation: e.target.value })}
+                          className="w-full bg-white dark:bg-black border border-gray-200 dark:border-gray-800 p-3 rounded-xl focus:outline-none focus:border-black dark:focus:border-white"
+                          placeholder="0.00"
                         />
                       </div>
                     </div>
@@ -581,17 +608,33 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
                                 </div>
                                 <div className="flex justify-between items-center text-[10px] font-mono text-gray-500">
                                   <span>{formatCurrency(m.currentValue, user?.settings.currency, user?.settings.locale)} / {formatCurrency(m.targetValue, user?.settings.currency, user?.settings.locale)}</span>
-                                  <button 
-                                    onClick={() => {
-                                      const amount = prompt("Enter new current value:", m.currentValue.toString());
-                                      if (amount !== null) {
-                                        updateMilestone(m.id, { currentValue: parseFloat(amount) || 0 });
-                                      }
-                                    }}
-                                    className="text-blue-500 hover:text-blue-600 font-bold uppercase tracking-tighter"
-                                  >
-                                    Update Value
-                                  </button>
+                                  <div className="flex gap-3">
+                                    {m.type === 'savings' && (
+                                      <button 
+                                        onClick={() => {
+                                          const amount = prompt("Enter amount contributed to this goal:", "0");
+                                          if (amount !== null) {
+                                            const numericAmount = parseFloat(amount) || 0;
+                                            updateMilestone(m.id, { currentValue: (m.currentValue || 0) + numericAmount });
+                                          }
+                                        }}
+                                        className="text-emerald-500 hover:text-emerald-600 font-bold uppercase tracking-tighter"
+                                      >
+                                        Log Contribution
+                                      </button>
+                                    )}
+                                    <button 
+                                      onClick={() => {
+                                        const amount = prompt(m.type === 'savings' ? "Update total current savings for this goal:" : "Enter new current value:", m.currentValue?.toString());
+                                        if (amount !== null) {
+                                          updateMilestone(m.id, { currentValue: parseFloat(amount) || 0 });
+                                        }
+                                      }}
+                                      className="text-blue-500 hover:text-blue-600 font-bold uppercase tracking-tighter"
+                                    >
+                                      {m.type === 'savings' ? 'Set Total' : 'Update Value'}
+                                    </button>
+                                  </div>
                                 </div>
                               </div>
                             )}
@@ -737,12 +780,21 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
                           </p>
                         </div>
                         <div className="space-y-2">
-                          <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">Extra Monthly Payment</label>
+                          <div className="flex items-center gap-2">
+                            <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">Extra Monthly Payment</label>
+                            <div className="group relative">
+                              <Info className="w-3.5 h-3.5 text-gray-400 cursor-help" />
+                              <div className="absolute left-0 bottom-full mb-2 w-64 p-3 bg-black dark:bg-white text-white dark:text-black text-[10px] leading-relaxed rounded-xl opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50 shadow-xl border border-gray-800 dark:border-gray-200">
+                                This is the amount above your minimum payments that you can apply to your debt payoff strategy to help pay down debt faster, whether you use the Avalanche or Snowball method.
+                                <div className="absolute top-full left-4 border-8 border-transparent border-t-black dark:border-t-white" />
+                              </div>
+                            </div>
+                          </div>
                           <input 
                             type="number"
                             value={user?.settings.extraPayment}
                             onChange={e => updateSettings({ extraPayment: parseFloat(e.target.value) || 0 })}
-                            className="w-full bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-3 rounded-xl focus:outline-none focus:border-black dark:focus:border-white"
+                            className="w-full bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-3 rounded-xl focus:outline-none focus:border-black dark:focus:border-white text-sm"
                             placeholder="0.00"
                           />
                         </div>

@@ -411,21 +411,28 @@ export default function Dashboard({ onOpenMenu, onEditDebt }: { onOpenMenu: () =
                       <motion.div 
                         initial={{ width: 0 }}
                         animate={{ width: `${Math.min(100, (stats.nextMilestone.currentValue / stats.nextMilestone.targetValue) * 100)}%` }}
-                        className="h-full bg-blue-500"
+                        className={cn(
+                          "h-full transition-all duration-1000",
+                          stats.nextMilestone.type === 'savings' ? "bg-emerald-500" : "bg-blue-500"
+                        )}
                       />
                     </div>
                     <div className="flex justify-between items-center text-[10px] font-mono text-gray-500">
                       <span>{formatCurrency(stats.nextMilestone.currentValue, user?.settings.currency, user?.settings.locale)} / {formatCurrency(stats.nextMilestone.targetValue, user?.settings.currency, user?.settings.locale)}</span>
                       <button 
                         onClick={() => {
-                          const amount = prompt("Enter progress toward this goal:", stats.nextMilestone?.currentValue?.toString());
+                          const amount = prompt(`Enter ${stats.nextMilestone?.type === 'savings' ? 'amount added to savings' : 'progress toward this goal'}:`, stats.nextMilestone?.type === 'savings' ? "0" : stats.nextMilestone?.currentValue?.toString());
                           if (amount !== null && stats.nextMilestone) {
-                            updateMilestone(stats.nextMilestone.id, { currentValue: parseFloat(amount) || 0 });
+                            const numericAmount = parseFloat(amount) || 0;
+                            const nextValue = stats.nextMilestone.type === 'savings' 
+                              ? (stats.nextMilestone.currentValue || 0) + numericAmount
+                              : numericAmount;
+                            updateMilestone(stats.nextMilestone.id, { currentValue: nextValue });
                           }
                         }}
                         className="text-blue-500 hover:text-blue-600 font-bold uppercase tracking-tighter"
                       >
-                        Log Progress
+                        {stats.nextMilestone.type === 'savings' ? 'Log Contribution' : 'Log Progress'}
                       </button>
                     </div>
                   </div>
@@ -440,12 +447,22 @@ export default function Dashboard({ onOpenMenu, onEditDebt }: { onOpenMenu: () =
                   </div>
                 )}
                 
-                {stats.nextMilestone.targetDate && (
-                  <div className="flex items-center gap-2 text-sm text-gray-500 mt-4">
-                    <Calendar className="w-4 h-4" />
-                    <span>Target: {formatDate(stats.nextMilestone.targetDate, user?.settings.locale)}</span>
-                  </div>
-                )}
+                {(() => {
+                  const projectedGoal = stats.savingsGoalsStats?.find(s => s.id === stats.nextMilestone?.id);
+                  const displayDate = projectedGoal?.estimatedTargetDate || stats.nextMilestone.targetDate;
+                  
+                  if (!displayDate) return null;
+
+                  return (
+                    <div className="flex items-center gap-2 text-sm text-gray-500 mt-4">
+                      <Calendar className="w-4 h-4" />
+                      <span>
+                        {projectedGoal?.estimatedTargetDate ? 'Estimated: ' : 'Target: '}
+                        {formatDate(displayDate, user?.settings.locale)}
+                      </span>
+                    </div>
+                  );
+                })()}
               </div>
 
               {(() => {

@@ -128,11 +128,25 @@ service cloud.firestore {
     }
 
     function isValidMilestone(data, userId) {
-      return data.keys().hasAll(['userId', 'title', 'type', 'completed']) &&
+      let requiredFields = ['userId', 'title', 'type', 'completed'];
+      let allowedFields = requiredFields.concat([
+        'description', 'notes', 'targetDate', 'targetValue', 'currentValue', 
+        'monthlyAllocation', 'isRecurring', 'frequency', 'completedAt', 'lastResetAt'
+      ]);
+      
+      return data.keys().hasAll(requiredFields) &&
              data.userId == userId &&
              data.title is string && data.title.size() > 0 && data.title.size() <= 100 &&
-             data.type in ['user', 'auto'] &&
-             data.completed is bool;
+             data.type in ['user', 'auto', 'savings'] &&
+             data.completed is bool &&
+             // Optional field validations
+             (!('description' in data) || (data.description is string && data.description.size() <= 500)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000)) &&
+             (!('targetValue' in data) || data.targetValue is number) &&
+             (!('currentValue' in data) || data.currentValue is number) &&
+             (!('monthlyAllocation' in data) || data.monthlyAllocation is number) &&
+             (!('isRecurring' in data) || data.isRecurring is bool) &&
+             (!('frequency' in data) || data.frequency in ['monthly', 'quarterly', 'yearly']);
     }
 
     // ===============================================================
