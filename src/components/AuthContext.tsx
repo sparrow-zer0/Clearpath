@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { auth, db, onAuthStateChanged, signInWithPopup, googleProvider, signOut, doc, getDoc, setDoc, onSnapshot } from '../firebase';
+import { auth, db, onAuthStateChanged, signInWithPopup, googleProvider, signOut, doc, getDoc, setDoc, onSnapshot, writeBatch } from '../firebase';
 import { UserProfile, UserSettings, DailyHabits, MonthlyHabits, BudgetData } from '../types';
 import { DEFAULT_SETTINGS, DEFAULT_HABITS, DEFAULT_MONTHLY_HABITS, DEFAULT_BUDGET } from '../constants';
 import { handleFirestoreError, OperationType } from '../lib/firestoreErrors';
@@ -105,59 +105,77 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const settingsTimerRef = React.useRef<NodeJS.Timeout | null>(null);
+
   const updateSettings = async (newSettings: Partial<UserSettings>) => {
     if (!user) return;
-    const userDocRef = doc(db, 'users', user.uid);
     const cleanSettings = Object.fromEntries(Object.entries(newSettings).filter(([_, v]) => v !== undefined));
-    try {
-      await setDoc(userDocRef, { settings: { ...user.settings, ...cleanSettings } }, { merge: true });
-    } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, `users/${user.uid}`);
-    }
+    const updatedSettings = { ...user.settings, ...cleanSettings };
+
+    setUser(prev => prev ? { ...prev, settings: updatedSettings } : null);
+
+    if (settingsTimerRef.current) clearTimeout(settingsTimerRef.current);
+    settingsTimerRef.current = setTimeout(async () => {
+      if (!user) return;
+      const userDocRef = doc(db, 'users', user.uid);
+      try {
+        await setDoc(userDocRef, { settings: updatedSettings }, { merge: true });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, `users/${user.uid}`);
+      }
+    }, 1000);
   };
+
+  const habitTimerRef = React.useRef<NodeJS.Timeout | null>(null);
+  const monthlyHabitTimerRef = React.useRef<NodeJS.Timeout | null>(null);
 
   const updateHabits = async (newHabits: Partial<DailyHabits>) => {
     if (!user) return;
-    const userDocRef = doc(db, 'users', user.uid);
     const today = new Date().toISOString().split('T')[0];
     const updatedHabits = { ...user.habits, ...newHabits, lastChecked: today };
     
-    try {
-      // Update main user doc for today's state
-      await setDoc(userDocRef, { habits: updatedHabits }, { merge: true });
-      
-      // Log to history subcollection
-      const historyDocRef = doc(db, 'users', user.uid, 'habitHistory', today);
-      await setDoc(historyDocRef, {
-        date: today,
-        ...updatedHabits,
-        monthlyHabits: user.monthlyHabits // Include current monthly state in log
-      }, { merge: true });
-    } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, `users/${user.uid}/habitHistory/${today}`);
-    }
+    // Update local state immediately for snappy UI
+    setUser(prev => prev ? { ...prev, habits: updatedHabits } : null);
+
+    // Debounce the Firestore write
+    if (habitTimerRef.current) clearTimeout(habitTimerRef.current);
+    habitTimerRef.current = setTimeout(async () => {
+      if (!user) return;
+      const userDocRef = doc(db, 'users', user.uid);
+      try {
+        const batch = writeBatch(db);
+        batch.set(userDocRef, { habits: updatedHabits }, { merge: true });
+        const historyDocRef = doc(db, 'users', user.uid, 'habitHistory', today);
+        batch.set(historyDocRef, { date: today, ...updatedHabits, monthlyHabits: user.monthlyHabits }, { merge: true });
+        await batch.commit();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, `users/${user.uid}/habitHistory/${today}`);
+      }
+    }, 1500);
   };
 
   const updateMonthlyHabits = async (newHabits: Partial<MonthlyHabits>) => {
     if (!user) return;
-    const userDocRef = doc(db, 'users', user.uid);
     const today = new Date().toISOString().split('T')[0];
     const currentMonth = today.slice(0, 7);
     const updatedMonthlyHabits = { ...user.monthlyHabits, ...newHabits, lastChecked: currentMonth };
     
-    try {
-      await setDoc(userDocRef, { monthlyHabits: updatedMonthlyHabits }, { merge: true });
+    setUser(prev => prev ? { ...prev, monthlyHabits: updatedMonthlyHabits } : null);
 
-      // Also update today's log to reflect the monthly habit completion
-      const historyDocRef = doc(db, 'users', user.uid, 'habitHistory', today);
-      await setDoc(historyDocRef, {
-        date: today,
-        ...user.habits,
-        monthlyHabits: updatedMonthlyHabits
-      }, { merge: true });
-    } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, `users/${user.uid}/habitHistory/${today}`);
-    }
+    if (monthlyHabitTimerRef.current) clearTimeout(monthlyHabitTimerRef.current);
+    monthlyHabitTimerRef.current = setTimeout(async () => {
+      if (!user) return;
+      const userDocRef = doc(db, 'users', user.uid);
+      try {
+        const batch = writeBatch(db);
+        batch.set(userDocRef, { monthlyHabits: updatedMonthlyHabits }, { merge: true });
+        const historyDocRef = doc(db, 'users', user.uid, 'habitHistory', today);
+        batch.set(historyDocRef, { date: today, ...user.habits, monthlyHabits: updatedMonthlyHabits }, { merge: true });
+        await batch.commit();
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, `users/${user.uid}/habitHistory/${today}`);
+      }
+    }, 1500);
   };
 
   const updateBudget = async (newBudget: Partial<BudgetData>) => {
@@ -166,15 +184,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const updatedBudget = { ...(user.budget || DEFAULT_BUDGET), ...newBudget };
     
     try {
-      await setDoc(userDocRef, { budget: updatedBudget }, { merge: true });
+      const batch = writeBatch(db);
+      batch.set(userDocRef, { budget: updatedBudget }, { merge: true });
 
       // Save snapshot to history subcollection for trends
       const currentMonth = new Date().toISOString().slice(0, 7); // YYYY-MM
       const historyDocRef = doc(db, 'users', user.uid, 'budgetHistory', currentMonth);
-      await setDoc(historyDocRef, {
+      batch.set(historyDocRef, {
         month: currentMonth,
         ...updatedBudget
       }, { merge: true });
+
+      await batch.commit();
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, `users/${user.uid}/budgetHistory`);
     }

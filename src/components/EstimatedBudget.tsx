@@ -5,6 +5,7 @@ import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend, BarChart, Ba
 import { useAuth } from './AuthContext';
 import { useDebt } from './DebtContext';
 import { useTheme } from './ThemeContext';
+import { BudgetData } from '../types';
 import { db, collection, query, orderBy, limit, getDocs } from '../firebase';
 import { calculatePayoffStats } from '../services/calculationEngine';
 import { formatCurrency, cn, sanitizeInput } from '../lib/utils';
@@ -17,6 +18,15 @@ export default function EstimatedBudget() {
   const { theme } = useTheme();
   const [budget, setBudget] = useState(user?.budget || DEFAULT_BUDGET);
   const [history, setHistory] = useState<any[]>([]);
+  const saveTimeoutRef = React.useRef<NodeJS.Timeout | null>(null);
+
+  const debouncedUpdateBudget = (newBudget: Partial<BudgetData>) => {
+    if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
+    
+    saveTimeoutRef.current = setTimeout(() => {
+      updateBudget(newBudget);
+    }, 1500); // Wait 1.5 seconds before saving
+  };
 
   useEffect(() => {
     const fetchHistory = async () => {
@@ -117,11 +127,12 @@ export default function EstimatedBudget() {
   // Automatically sync minimums from debts
   useEffect(() => {
     const totalDebtMinimums = debts.reduce((acc, debt) => acc + (debt.minimumPayment || 0), 0);
-    if (budget.minimums !== totalDebtMinimums) {
+    // Use a small tolerance for comparison to avoid floating point issues
+    if (Math.abs((budget.minimums || 0) - totalDebtMinimums) > 0.01) {
       setBudget(prev => ({ ...prev, minimums: totalDebtMinimums }));
-      updateBudget({ minimums: totalDebtMinimums });
+      debouncedUpdateBudget({ minimums: totalDebtMinimums });
     }
-  }, [debts, updateBudget]);
+  }, [debts, budget.minimums]);
 
   const handleInputChange = (field: keyof typeof DEFAULT_BUDGET, value: string) => {
     const numericValue = parseFloat(value) || 0;
@@ -129,7 +140,7 @@ export default function EstimatedBudget() {
     
     const newBudget = { ...budget, [field]: numericValue };
     setBudget(newBudget);
-    updateBudget({ [field]: numericValue });
+    debouncedUpdateBudget({ [field]: numericValue });
   };
 
   const handleAddCustomCategory = () => {
@@ -163,7 +174,7 @@ export default function EstimatedBudget() {
     });
     const newBudget = { ...budget, customCategories: updatedCategories };
     setBudget(newBudget);
-    updateBudget({ customCategories: updatedCategories });
+    debouncedUpdateBudget({ customCategories: updatedCategories });
   };
 
   const totalEssentials = budget.housing + budget.utilities + budget.insurance + budget.transportation + budget.minimums;

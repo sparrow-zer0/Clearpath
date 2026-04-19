@@ -78,10 +78,14 @@ export function calculatePayoffStats(
   let totalInterestWithStrategy = 0;
   const projection: ProjectionPoint[] = [];
   
-  // Initial point
+  // Initial point - use a stable date (start of today) to prevent constant re-projections
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+  const stableStartDate = now.toISOString();
+
   projection.push({
     month: 0,
-    date: new Date().toISOString(),
+    date: stableStartDate,
     remainingBalance: totalDebt,
     totalInterestPaid: 0,
   });
@@ -121,7 +125,7 @@ export function calculatePayoffStats(
       currentMonthBalance += debt.currentBalance;
     }
 
-    const date = new Date();
+    const date = new Date(stableStartDate);
     date.setMonth(date.getMonth() + months);
     
     projection.push({
