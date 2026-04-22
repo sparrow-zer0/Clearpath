@@ -71,6 +71,20 @@
       },
       "required": ["userId", "title", "type", "completed"]
     },
+    "Payment": {
+      "title": "Payment",
+      "description": "A record of a debt payment",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "debtId": { "type": "string" },
+        "creditorName": { "type": "string" },
+        "amount": { "type": "number" },
+        "date": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "debtId", "creditorName", "amount", "date"]
+    },
     "BudgetData": {
       "title": "BudgetData",
       "description": "Monthly budget allocation",
@@ -103,6 +117,10 @@
     "/users/{userId}/milestones/{milestoneId}": {
       "schema": "Milestone",
       "description": "User milestones"
+    },
+    "/users/{userId}/payments/{paymentId}": {
+      "schema": "Payment",
+      "description": "User debt payment history"
     },
     "/users/{userId}/budgetHistory/{month}": {
       "schema": "BudgetData",

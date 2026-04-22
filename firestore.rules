@@ -57,8 +57,16 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function isVerified() {
+      return isAuthenticated() && request.auth.token.email_verified == true;
+    }
+
     function isOwner(userId) {
-      return isAuthenticated() && request.auth.uid == userId;
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) { 
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); 
     }
 
     function isValidEmail(email) {
@@ -149,6 +157,15 @@ service cloud.firestore {
              (!('frequency' in data) || data.frequency in ['monthly', 'quarterly', 'yearly']);
     }
 
+    function isValidPayment(data, userId) {
+      return data.keys().hasAll(['userId', 'debtId', 'creditorName', 'amount', 'date']) &&
+             data.userId == userId &&
+             data.debtId is string &&
+             data.creditorName is string &&
+             data.amount is number &&
+             data.date is string;
+    }
+
     // ===============================================================
     // Rules
     // ===============================================================
@@ -159,17 +176,26 @@ service cloud.firestore {
       allow update: if isOwner(userId) && isValidUser(request.resource.data);
       
       match /debts/{debtId} {
-        allow read: if isOwner(userId);
-        allow create: if isOwner(userId) && isValidDebt(request.resource.data, userId);
-        allow update: if isOwner(userId) && isValidDebt(request.resource.data, userId);
-        allow delete: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(debtId);
+        allow create: if isOwner(userId) && isValidId(debtId) && isValidDebt(request.resource.data, userId);
+        allow update: if isOwner(userId) && isValidId(debtId) && isValidDebt(request.resource.data, userId);
+        allow delete: if isOwner(userId) && isValidId(debtId);
       }
       
       match /milestones/{milestoneId} {
-        allow read: if isOwner(userId);
-        allow create: if isOwner(userId) && isValidMilestone(request.resource.data, userId);
-        allow update: if isOwner(userId) && isValidMilestone(request.resource.data, userId);
-        allow delete: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(milestoneId);
+        allow create: if isOwner(userId) && isValidId(milestoneId) && isValidMilestone(request.resource.data, userId);
+        allow update: if isOwner(userId) && isValidId(milestoneId) && isValidMilestone(request.resource.data, userId);
+        allow delete: if isOwner(userId) && isValidId(milestoneId);
+      }
+      
+      match /payments/{paymentId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(paymentId);
+        allow create: if isOwner(userId) && isValidId(paymentId) && isValidPayment(request.resource.data, userId);
+        allow delete: if isOwner(userId) && isValidId(paymentId);
       }
 
       match /habitHistory/{date} {

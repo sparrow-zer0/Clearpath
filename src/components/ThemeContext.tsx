@@ -4,6 +4,7 @@ type Theme = 'light' | 'dark' | 'system';
 
 interface ThemeContextType {
   theme: Theme;
+  isDark: boolean;
   setTheme: (theme: Theme) => void;
 }
 
@@ -15,30 +16,36 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     return (saved as Theme) || 'system';
   });
 
+  const [isDark, setIsDark] = useState(false);
+
   useEffect(() => {
     const root = window.document.documentElement;
     
     const applyTheme = (currentTheme: Theme) => {
       root.classList.remove('light', 'dark');
+      let effectiveTheme: 'light' | 'dark';
       
       if (currentTheme === 'system') {
-        const systemTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-        root.classList.add(systemTheme);
+        effectiveTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
       } else {
-        root.classList.add(currentTheme);
+        effectiveTheme = currentTheme as 'light' | 'dark';
       }
+
+      root.classList.add(effectiveTheme);
+      setIsDark(effectiveTheme === 'dark');
       localStorage.setItem('theme', currentTheme);
     };
 
     applyTheme(theme);
 
     // Listen for system theme changes if set to system
-    if (theme === 'system') {
-      const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-      const handleChange = () => applyTheme('system');
-      mediaQuery.addEventListener('change', handleChange);
-      return () => mediaQuery.removeEventListener('change', handleChange);
-    }
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    const handleChange = () => {
+      if (theme === 'system') applyTheme('system');
+    };
+
+    mediaQuery.addEventListener('change', handleChange);
+    return () => mediaQuery.removeEventListener('change', handleChange);
   }, [theme]);
 
   const setTheme = (newTheme: Theme) => {
@@ -46,7 +53,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <ThemeContext.Provider value={{ theme, setTheme }}>
+    <ThemeContext.Provider value={{ theme, isDark, setTheme }}>
       {children}
     </ThemeContext.Provider>
   );

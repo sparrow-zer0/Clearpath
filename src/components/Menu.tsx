@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence, Reorder } from 'motion/react';
-import { X, CreditCard, Award, Settings, LogOut, Moon, Sun, Plus, Trash2, ChevronRight, Pencil, ChevronUp, ChevronDown, Calculator, CheckCircle2, Circle, Monitor, GripVertical, Info } from 'lucide-react';
+import { X, CreditCard, Award, Settings, LogOut, Moon, Sun, Plus, Trash2, ChevronRight, Pencil, ChevronUp, ChevronDown, Calculator, CheckCircle2, Circle, Monitor, GripVertical, Info, History } from 'lucide-react';
 import { useAuth } from './AuthContext';
 import { useDebt } from './DebtContext';
 import { useTheme } from './ThemeContext';
@@ -11,9 +11,9 @@ import { SUPPORTED_CURRENCIES } from '../constants';
 
 export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: boolean, onClose: () => void, initialDebtToEdit?: any }) {
   const { user, logout, updateSettings } = useAuth();
-  const { debts, milestones, addDebt, updateDebt, deleteDebt, addMilestone, deleteMilestone, updateMilestone, moveDebt, reorderDebts } = useDebt();
+  const { debts, milestones, payments, addDebt, updateDebt, deleteDebt, addMilestone, deleteMilestone, updateMilestone, moveDebt, reorderDebts } = useDebt();
   const { theme, setTheme } = useTheme();
-  const [activeTab, setActiveTab] = useState<'creditors' | 'milestones' | 'settings'>('creditors');
+  const [activeTab, setActiveTab] = useState<'creditors' | 'milestones' | 'history' | 'settings'>('creditors');
   const [editingMilestoneId, setEditingMilestoneId] = useState<string | null>(null);
   const [editingDebtId, setEditingDebtId] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -202,6 +202,12 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
                 onClick={() => setActiveTab('milestones')} 
                 icon={<Award className="w-4 h-4" />}
                 label="Milestones" 
+              />
+              <TabButton 
+                active={activeTab === 'history'} 
+                onClick={() => setActiveTab('history')} 
+                icon={<History className="w-4 h-4" />}
+                label="History" 
               />
               <TabButton 
                 active={activeTab === 'settings'} 
@@ -669,6 +675,48 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
                       </div>
                     ))}
                   </div>
+                </div>
+              )}
+
+              {activeTab === 'history' && (
+                <div className="space-y-8">
+                  <div className="flex justify-between items-center">
+                    <h3 className="text-sm font-mono text-gray-500 uppercase tracking-widest">Payment History</h3>
+                    <p className="text-xs text-gray-400 font-mono">Last 50 payments</p>
+                  </div>
+
+                  {payments.length === 0 ? (
+                    <div className="text-center py-20 bg-gray-50 dark:bg-gray-900 rounded-3xl">
+                      <History className="w-12 h-12 text-gray-300 mx-auto mb-4" />
+                      <p className="text-gray-500">No payments logged yet.</p>
+                      <p className="text-sm text-gray-400 mt-2">Log a payment in the creditors tab to see it here.</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      {payments.map((payment) => (
+                        <div key={payment.id} className="p-4 bg-white dark:bg-black border border-gray-100 dark:border-gray-800 rounded-2xl flex justify-between items-center">
+                          <div>
+                            <p className="font-medium">{payment.creditorName}</p>
+                            <p className="text-xs text-gray-400 font-mono">
+                              {new Date(payment.date).toLocaleDateString('default', { 
+                                month: 'short', 
+                                day: 'numeric', 
+                                year: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit'
+                              })}
+                            </p>
+                          </div>
+                          <div className="text-right">
+                            <p className="font-medium text-emerald-600 dark:text-emerald-400">
+                              {formatCurrency(payment.amount, user?.settings.currency, user?.settings.locale)}
+                            </p>
+                            <p className="text-[10px] text-gray-400 uppercase tracking-widest font-mono">Payment</p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
 

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Plus, Settings, CheckCircle2, TrendingDown, Calendar, Award, DollarSign, Clock, ChevronRight, Pencil, HelpCircle, Flame, Trophy } from 'lucide-react';
+import { Plus, Settings, CheckCircle2, TrendingDown, Calendar, Award, DollarSign, Clock, ChevronRight, Pencil, HelpCircle, Flame, Trophy, PartyPopper, Sparkles, Star } from 'lucide-react';
 import { useAuth } from './AuthContext';
 import { useDebt } from './DebtContext';
 import { formatCurrency, formatPercent, formatDate, cn, sortMilestones } from '../lib/utils';
@@ -114,6 +114,7 @@ export default function Dashboard({ onOpenMenu, onEditDebt }: { onOpenMenu: () =
 
   const completedDebts = debts.filter(d => d.currentBalance <= 0);
   const currentPayoffId = sortedDebts.length > 0 ? sortedDebts[0].id : null;
+  const isDebtFree = debts.length > 0 && debts.every(d => d.currentBalance <= 0);
 
   useEffect(() => {
     const randomAffirmation = FINANCIAL_AFFIRMATIONS[Math.floor(Math.random() * FINANCIAL_AFFIRMATIONS.length)];
@@ -232,100 +233,90 @@ export default function Dashboard({ onOpenMenu, onEditDebt }: { onOpenMenu: () =
           </div>
 
           {/* Debt Payoff Queue Section */}
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <h3 className="text-sm font-mono text-gray-500 uppercase tracking-widest">Debt Payoff Queue</h3>
-                <div className="group relative">
-                  <HelpCircle className="w-3.5 h-3.5 text-gray-400 cursor-help" />
-                  <div className="absolute bottom-full left-0 mb-2 w-56 p-2.5 bg-gray-900 dark:bg-white text-white dark:text-black text-[10px] rounded-xl opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none shadow-2xl z-20 border border-gray-800 dark:border-gray-200">
-                    <p className="leading-relaxed">
-                      Your payoff order is currently determined by {user?.settings.payoffMethod === 'avalanche' ? 'interest rate (highest first)' : 'balance (smallest first)'}. 
-                      <span className="block mt-1 text-blue-400 dark:text-blue-600 font-medium">Tip: You can switch strategies in Settings or manually reorder in the Creditors list.</span>
-                    </p>
+          {!isDebtFree && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <h3 className="text-sm font-mono text-gray-500 uppercase tracking-widest">Debt Payoff Queue</h3>
+                  <div className="group relative">
+                    <HelpCircle className="w-3.5 h-3.5 text-gray-400 cursor-help" />
+                    <div className="absolute bottom-full left-0 mb-2 w-56 p-2.5 bg-gray-900 dark:bg-white text-white dark:text-black text-[10px] rounded-xl opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none shadow-2xl z-20 border border-gray-800 dark:border-gray-200">
+                      <p className="leading-relaxed">
+                        Your payoff order is currently determined by {user?.settings.payoffMethod === 'avalanche' ? 'interest rate (highest first)' : 'balance (smallest first)'}. 
+                        <span className="block mt-1 text-blue-400 dark:text-blue-600 font-medium">Tip: You can switch strategies in Settings or manually reorder in the Creditors list.</span>
+                      </p>
+                    </div>
                   </div>
                 </div>
+                <div className="flex items-center gap-1.5 px-2 py-0.5 bg-blue-50 dark:bg-blue-900/20 rounded-full border border-blue-100 dark:border-blue-800">
+                  <TrendingDown className="w-3 h-3 text-blue-500" />
+                  <span className="text-[10px] font-mono text-blue-600 dark:text-blue-400 uppercase font-bold tracking-tighter">Active Strategy</span>
+                </div>
               </div>
-              <div className="flex items-center gap-1.5 px-2 py-0.5 bg-blue-50 dark:bg-blue-900/20 rounded-full border border-blue-100 dark:border-blue-800">
-                <TrendingDown className="w-3 h-3 text-blue-500" />
-                <span className="text-[10px] font-mono text-blue-600 dark:text-blue-400 uppercase font-bold tracking-tighter">Active Strategy</span>
-              </div>
-            </div>
-            
-            <div className="space-y-3">
-              {sortedDebts.length > 0 ? (
-                <>
-                  {/* Current Target */}
-                  <div className="p-4 bg-white dark:bg-gray-900 border border-blue-200 dark:border-blue-800 rounded-2xl relative overflow-hidden group">
-                    <div className="absolute top-0 left-0 w-1 h-full bg-blue-500" />
-                    <div className="flex justify-between items-start mb-3">
-                      <div>
-                        <p className="text-[10px] font-mono text-blue-500 uppercase tracking-widest font-bold">Current Target</p>
-                        <h4 className="text-lg font-medium text-black dark:text-white">{sortedDebts[0].creditorName}</h4>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-sm font-mono text-gray-400 uppercase">Paid Off</p>
-                        <p className="text-lg font-bold text-green-500">
-                          {formatPercent(((sortedDebts[0].startingBalance - sortedDebts[0].currentBalance) / sortedDebts[0].startingBalance) * 100)}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="space-y-2">
-                      <div className="h-1.5 w-full bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden">
-                        <motion.div 
-                          initial={{ width: 0 }}
-                          animate={{ width: `${((sortedDebts[0].startingBalance - sortedDebts[0].currentBalance) / sortedDebts[0].startingBalance) * 100}%` }}
-                          className="h-full bg-blue-500"
-                        />
-                      </div>
-                      <div className="flex justify-between text-[10px] font-mono text-gray-400 uppercase">
-                        <span>{formatCurrency(sortedDebts[0].startingBalance - sortedDebts[0].currentBalance)} paid</span>
-                        <span>{formatCurrency(sortedDebts[0].currentBalance)} left</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Next in Queue */}
-                  {sortedDebts.length > 1 && (
-                    <div className="flex items-center gap-3 px-4 py-3 bg-gray-50/50 dark:bg-gray-900/50 border border-gray-100 dark:border-gray-800 rounded-xl">
-                      <div className="p-2 bg-gray-100 dark:bg-gray-800 rounded-lg">
-                        <ChevronRight className="w-4 h-4 text-gray-400" />
-                      </div>
-                      <div className="flex-1">
-                        <p className="text-[10px] font-mono text-gray-400 uppercase tracking-widest">Next in Queue</p>
-                        <p className="text-sm font-medium text-black dark:text-white">{sortedDebts[1].creditorName}</p>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-sm font-mono text-gray-500">{formatCurrency(sortedDebts[1].currentBalance)}</p>
-                      </div>
-                    </div>
-                  )}
-
-                  {sortedDebts.length > 2 && (
-                    <p className="text-[10px] font-mono text-gray-400 uppercase tracking-widest text-center">
-                      + {sortedDebts.length - 2} more debts in queue
-                    </p>
-                  )}
-                </>
-              ) : (
-                <div className="p-8 border-2 border-dashed border-gray-100 dark:border-gray-800 rounded-2xl text-center">
-                  {debts.length > 0 ? (
-                    <div className="space-y-2">
-                      <div className="flex justify-center">
-                        <div className="p-3 bg-green-50 dark:bg-green-900/20 rounded-full">
-                          <Trophy className="w-6 h-6 text-green-500" />
+              
+              <div className="space-y-3">
+                {sortedDebts.length > 0 ? (
+                  <>
+                    {/* Current Target */}
+                    <div className="p-4 bg-white dark:bg-gray-900 border border-blue-200 dark:border-blue-800 rounded-2xl relative overflow-hidden group">
+                      <div className="absolute top-0 left-0 w-1 h-full bg-blue-500" />
+                      <div className="flex justify-between items-start mb-3">
+                        <div>
+                          <p className="text-[10px] font-mono text-blue-500 uppercase tracking-widest font-bold">Current Target</p>
+                          <h4 className="text-lg font-medium text-black dark:text-white">{sortedDebts[0].creditorName}</h4>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-sm font-mono text-gray-400 uppercase">Paid Off</p>
+                          <p className="text-lg font-bold text-green-500">
+                            {formatPercent(((sortedDebts[0].startingBalance - sortedDebts[0].currentBalance) / sortedDebts[0].startingBalance) * 100)}
+                          </p>
                         </div>
                       </div>
-                      <p className="text-sm font-medium text-black dark:text-white">Debt Free!</p>
-                      <p className="text-xs text-gray-400">You've successfully paid off all your creditors.</p>
+                      <div className="space-y-2">
+                        <div className="h-1.5 w-full bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden">
+                          <motion.div 
+                            initial={{ width: 0 }}
+                            animate={{ width: `${((sortedDebts[0].startingBalance - sortedDebts[0].currentBalance) / sortedDebts[0].startingBalance) * 100}%` }}
+                            className="h-full bg-blue-500"
+                          />
+                        </div>
+                        <div className="flex justify-between text-[10px] font-mono text-gray-400 uppercase">
+                          <span>{formatCurrency(sortedDebts[0].startingBalance - sortedDebts[0].currentBalance)} paid</span>
+                          <span>{formatCurrency(sortedDebts[0].currentBalance)} left</span>
+                        </div>
+                      </div>
                     </div>
-                  ) : (
+
+                    {/* Next in Queue */}
+                    {sortedDebts.length > 1 && (
+                      <div className="flex items-center gap-3 px-4 py-3 bg-gray-50/50 dark:bg-gray-900/50 border border-gray-100 dark:border-gray-800 rounded-xl">
+                        <div className="p-2 bg-gray-100 dark:bg-gray-800 rounded-lg">
+                          <ChevronRight className="w-4 h-4 text-gray-400" />
+                        </div>
+                        <div className="flex-1">
+                          <p className="text-[10px] font-mono text-gray-400 uppercase tracking-widest">Next in Queue</p>
+                          <p className="text-sm font-medium text-black dark:text-white">{sortedDebts[1].creditorName}</p>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-sm font-mono text-gray-500">{formatCurrency(sortedDebts[1].currentBalance)}</p>
+                        </div>
+                      </div>
+                    )}
+
+                    {sortedDebts.length > 2 && (
+                      <p className="text-[10px] font-mono text-gray-400 uppercase tracking-widest text-center">
+                        + {sortedDebts.length - 2} more debts in queue
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <div className="p-8 border-2 border-dashed border-gray-100 dark:border-gray-800 rounded-2xl text-center">
                     <p className="text-xs text-gray-400 italic">Add creditors to see your snowball queue</p>
-                  )}
-                </div>
-              )}
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
         <div className="bg-gray-50 dark:bg-gray-900 p-8 rounded-2xl space-y-6 relative overflow-hidden">
@@ -516,7 +507,9 @@ export default function Dashboard({ onOpenMenu, onEditDebt }: { onOpenMenu: () =
       <section className="space-y-8">
         <h3 className="text-sm font-mono text-gray-500 uppercase tracking-widest">Your Debts</h3>
         <div className="space-y-4">
-          {debts.length > 0 ? (
+          {isDebtFree ? (
+            <DebtFreeCelebration totalPaid={stats.totalPaid} creditorCount={debts.length} />
+          ) : debts.length > 0 ? (
             debts.map((debt, index) => (
               <DebtRow 
                 key={debt.id} 
@@ -705,6 +698,81 @@ function DebtRow({ debt, index, isCurrentTarget, onEdit }: { debt: any, index: n
       </div>
     </div>
   </motion.div>
+  );
+}
+
+function DebtFreeCelebration({ totalPaid, creditorCount }: { totalPaid: number, creditorCount: number }) {
+  const { user } = useAuth();
+  
+  return (
+    <motion.div 
+      initial={{ opacity: 0, y: 30 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="p-12 bg-white dark:bg-gray-900 border border-emerald-100 dark:border-emerald-900/30 rounded-[2.5rem] text-center space-y-8 relative overflow-hidden shadow-xl"
+    >
+      <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-emerald-400 via-emerald-500 to-emerald-400" />
+      
+      {/* Decorative Elements */}
+      <div className="absolute top-10 left-10 opacity-10 animate-pulse">
+        <Sparkles className="w-12 h-12 text-emerald-500" />
+      </div>
+      <div className="absolute bottom-10 right-10 opacity-10 animate-bounce">
+        <PartyPopper className="w-12 h-12 text-emerald-500" />
+      </div>
+
+      <div className="space-y-4 relative z-10">
+        <motion.div 
+          initial={{ scale: 0.5, rotate: -15 }}
+          animate={{ scale: 1, rotate: 0 }}
+          transition={{ type: "spring", damping: 10, stiffness: 100, delay: 0.2 }}
+          className="w-24 h-24 bg-emerald-500 rounded-2xl mx-auto flex items-center justify-center shadow-lg shadow-emerald-500/20"
+        >
+          <Trophy className="w-12 h-12 text-white" />
+        </motion.div>
+        
+        <div className="space-y-2">
+          <h2 className="text-3xl font-sans font-bold tracking-tight text-black dark:text-white">
+            Absolute Financial Freedom
+          </h2>
+          <p className="text-gray-500 dark:text-gray-400 max-w-sm mx-auto">
+            You've successfully cleared all <span className="font-bold text-black dark:text-white">{creditorCount}</span> creditors. This is a monumental achievement in your financial journey.
+          </p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4 max-w-md mx-auto relative z-10">
+        <div className="p-6 bg-emerald-50 dark:bg-emerald-900/10 rounded-2xl border border-emerald-100 dark:border-emerald-900/20">
+          <p className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 uppercase tracking-widest font-bold mb-1">Total Paid Off</p>
+          <p className="text-2xl font-bold text-emerald-700 dark:text-emerald-300">
+            {formatCurrency(totalPaid, user?.settings.currency, user?.settings.locale)}
+          </p>
+        </div>
+        <div className="p-6 bg-blue-50 dark:bg-blue-900/10 rounded-2xl border border-blue-100 dark:border-blue-900/20">
+          <p className="text-[10px] font-mono text-blue-600 dark:text-blue-400 uppercase tracking-widest font-bold mb-1">Status</p>
+          <div className="flex items-center justify-center gap-1.5">
+            <Star className="w-4 h-4 text-blue-500 fill-current" />
+            <p className="text-xl font-bold text-blue-700 dark:text-blue-300 uppercase">Debt Free</p>
+          </div>
+        </div>
+      </div>
+
+      <div className="pt-4 relative z-10">
+        <p className="text-xs text-gray-400 italic font-serif">
+          "The best time to start saving was yesterday. The second best time is today."
+        </p>
+      </div>
+
+      {/* Confetti-like bits */}
+      {[...Array(6)].map((_, i) => (
+        <motion.div
+          key={i}
+          className="absolute w-2 h-2 rounded-full bg-emerald-500/20"
+          initial={{ x: Math.random() * 400 - 200, y: 300 }}
+          animate={{ y: -100, x: Math.random() * 400 - 200, opacity: [0, 1, 0] }}
+          transition={{ duration: 3 + Math.random() * 2, repeat: Infinity, delay: i * 0.5 }}
+        />
+      ))}
+    </motion.div>
   );
 }
 

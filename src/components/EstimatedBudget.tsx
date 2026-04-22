@@ -11,11 +11,12 @@ import { calculatePayoffStats } from '../services/calculationEngine';
 import { formatCurrency, cn, sanitizeInput } from '../lib/utils';
 import { handleFirestoreError, OperationType } from '../lib/firestoreErrors';
 import { DEFAULT_BUDGET } from '../constants';
+import BudgetRule503020 from './BudgetRule503020';
 
 export default function EstimatedBudget() {
   const { user, updateBudget, updateSettings } = useAuth();
   const { debts, milestones, updateMilestone } = useDebt();
-  const { theme } = useTheme();
+  const { isDark } = useTheme();
   const [budget, setBudget] = useState(user?.budget || DEFAULT_BUDGET);
   const [history, setHistory] = useState<any[]>([]);
   const saveTimeoutRef = React.useRef<NodeJS.Timeout | null>(null);
@@ -187,21 +188,26 @@ export default function EstimatedBudget() {
   const totalExpenses = totalEssentials + totalLifestyle;
   const payoffPower = budget.monthlyIncome - totalExpenses;
 
+  // 50/30/20 Rule Calculations
+  const needsFor503020 = totalEssentials;
+  const wantsFor503020 = budget.food + budget.subscriptions + budget.fun + totalCustomCategories;
+  const savingsFor503020 = budget.emergencyFund + budget.buffer + totalSavingsAllocations + Math.max(0, payoffPower);
+
   const chartData = [
     { 
       name: 'Essentials', 
       value: totalEssentials, 
-      color: theme === 'dark' ? '#ffab05' : '#1e293b' 
+      color: isDark ? '#ffab05' : '#1e293b' 
     },
     { 
       name: 'Lifestyle', 
       value: totalLifestyle - totalSavingsAllocations, 
-      color: theme === 'dark' ? '#60a5fa' : '#3b82f6' 
+      color: isDark ? '#60a5fa' : '#3b82f6' 
     },
     { 
       name: 'Savings Goals', 
       value: totalSavingsAllocations, 
-      color: theme === 'dark' ? '#10b981' : '#059669' 
+      color: isDark ? '#10b981' : '#059669' 
     }
   ].filter(item => item.value > 0);
 
@@ -433,6 +439,16 @@ export default function EstimatedBudget() {
         </section>
       </div>
 
+      {/* 50/30/20 Analysis Section */}
+      <section>
+        <BudgetRule503020 
+          income={budget.monthlyIncome}
+          needs={needsFor503020}
+          wants={wantsFor503020}
+          savings={savingsFor503020}
+        />
+      </section>
+
       {/* Payoff Strategy Calculator - Own Row */}
       <section className="space-y-6">
         <div className="flex items-center gap-3">
@@ -577,7 +593,7 @@ export default function EstimatedBudget() {
           <div className="h-64 w-full">
             {totalExpenses > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
-                <PieChart key={theme}>
+                <PieChart key={isDark ? 'dark' : 'light'}>
                   <Pie
                     data={chartData}
                     cx="50%"
@@ -594,14 +610,14 @@ export default function EstimatedBudget() {
                   <Tooltip 
                     formatter={(value: number) => formatCurrency(value)}
                     contentStyle={{ 
-                      backgroundColor: theme === 'dark' ? '#1f2937' : '#ffffff', 
-                      color: theme === 'dark' ? '#ffffff' : '#000000',
+                      backgroundColor: isDark ? '#1f2937' : '#ffffff', 
+                      color: isDark ? '#ffffff' : '#000000',
                       borderRadius: '12px', 
                       border: 'none', 
                       boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)' 
                     }}
                     itemStyle={{
-                      color: theme === 'dark' ? '#ffffff' : '#000000'
+                      color: isDark ? '#ffffff' : '#000000'
                     }}
                   />
                   <Legend verticalAlign="bottom" height={36}/>
@@ -746,28 +762,28 @@ export default function EstimatedBudget() {
           <div className="h-80 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={history} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke={theme === 'dark' ? '#374151' : '#f3f4f6'} vertical={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#374151' : '#f3f4f6'} vertical={false} />
                 <XAxis 
                   dataKey="month" 
                   axisLine={false} 
                   tickLine={false} 
-                  tick={{ fill: theme === 'dark' ? '#9ca3af' : '#6b7280', fontSize: 12 }}
+                  tick={{ fill: isDark ? '#9ca3af' : '#6b7280', fontSize: 12 }}
                   dy={10}
                 />
                 <YAxis 
                   axisLine={false} 
                   tickLine={false} 
-                  tick={{ fill: theme === 'dark' ? '#9ca3af' : '#6b7280', fontSize: 12 }}
+                  tick={{ fill: isDark ? '#9ca3af' : '#6b7280', fontSize: 12 }}
                   tickFormatter={(value) => `$${value}`}
                 />
                 <Tooltip 
-                  cursor={{ fill: theme === 'dark' ? '#1f2937' : '#f9fafb' }}
+                  cursor={{ fill: isDark ? '#1f2937' : '#f9fafb' }}
                   contentStyle={{ 
-                    backgroundColor: theme === 'dark' ? '#111827' : '#ffffff',
+                    backgroundColor: isDark ? '#111827' : '#ffffff',
                     border: 'none',
                     borderRadius: '12px',
                     boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)',
-                    color: theme === 'dark' ? '#ffffff' : '#000000'
+                    color: isDark ? '#ffffff' : '#000000'
                   }}
                   itemStyle={{ fontSize: '12px', fontWeight: '500' }}
                 />

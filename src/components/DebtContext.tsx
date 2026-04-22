@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { db, collection, onSnapshot, query, where, orderBy, addDoc, updateDoc, deleteDoc, doc, writeBatch } from '../firebase';
-import { Debt, Milestone, AggregateStats } from '../types';
+import { db, collection, onSnapshot, query, where, orderBy, addDoc, updateDoc, deleteDoc, doc, writeBatch, limit } from '../firebase';
+import { Debt, Milestone, AggregateStats, Payment } from '../types';
 import { useAuth } from './AuthContext';
 import { calculatePayoffStats } from '../services/calculationEngine';
 import { handleFirestoreError, OperationType } from '../lib/firestoreErrors';
@@ -12,6 +12,7 @@ interface DebtContextType {
   addDebt: (debt: Omit<Debt, 'id' | 'userId' | 'createdAt'>) => Promise<void>;
   updateDebt: (id: string, debt: Partial<Debt>) => Promise<void>;
   logPayment: (id: string, amount: number) => Promise<void>;
+  payments: Payment[];
   moveDebt: (id: string, direction: 'up' | 'down') => Promise<void>;
   reorderDebts: (newDebts: Debt[]) => Promise<void>;
   deleteDebt: (id: string) => Promise<void>;
@@ -28,6 +29,7 @@ export function DebtProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const [debts, setDebts] = useState<Debt[]>([]);
   const [milestones, setMilestones] = useState<Milestone[]>([]);
+  const [payments, setPayments] = useState<Payment[]>([]);
   const [stats, setStats] = useState<AggregateStats>({
     totalDebt: 0,
     totalPaid: 0,
@@ -73,9 +75,19 @@ export function DebtProvider({ children }: { children: React.ReactNode }) {
       handleFirestoreError(error, OperationType.GET, `users/${user.uid}/milestones`);
     });
 
+    const paymentsRef = collection(db, 'users', user.uid, 'payments');
+    const qPayments = query(paymentsRef, orderBy('date', 'desc'), limit(50));
+    const unsubPayments = onSnapshot(qPayments, (snapshot) => {
+      const paymentsData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Payment));
+      setPayments(paymentsData);
+    }, (error) => {
+      handleFirestoreError(error, OperationType.GET, `users/${user.uid}/payments`);
+    });
+
     return () => {
       unsubDebts();
       unsubMilestones();
+      unsubPayments();
     };
   }, [user]);
 
@@ -124,8 +136,21 @@ export function DebtProvider({ children }: { children: React.ReactNode }) {
 
     const newBalance = Math.max(0, debt.currentBalance - amount);
     const debtRef = doc(db, 'users', user.uid, 'debts', id);
+    const paymentsRef = collection(db, 'users', user.uid, 'payments');
+
     try {
-      await updateDoc(debtRef, { currentBalance: newBalance });
+      const batch = writeBatch(db);
+      batch.update(debtRef, { currentBalance: newBalance });
+      
+      const paymentRef = doc(paymentsRef);
+      batch.set(paymentRef, clean({
+        userId: user.uid,
+        debtId: id,
+        creditorName: debt.creditorName,
+        amount: amount,
+        date: new Date().toISOString()
+      }));
+      await batch.commit();
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, `users/${user.uid}/debts/${id}`);
     }
@@ -465,7 +490,7 @@ export function DebtProvider({ children }: { children: React.ReactNode }) {
   }, [debts, milestones, user, stats]);
 
   return (
-    <DebtContext.Provider value={{ debts, milestones, stats, addDebt, updateDebt, logPayment, moveDebt, reorderDebts, deleteDebt, addMilestone, updateMilestone, deleteMilestone }}>
+    <DebtContext.Provider value={{ debts, milestones, payments, stats, addDebt, updateDebt, logPayment, moveDebt, reorderDebts, deleteDebt, addMilestone, updateMilestone, deleteMilestone }}>
       {children}
     </DebtContext.Provider>
   );

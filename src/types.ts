@@ -105,6 +105,15 @@ export interface Milestone {
   lastResetAt?: string;
 }
 
+export interface Payment {
+  id: string;
+  userId: string;
+  debtId: string;
+  creditorName: string;
+  amount: number;
+  date: string; // ISO string
+}
+
 export interface CategoryDistribution {
   category: string;
   value: number;
