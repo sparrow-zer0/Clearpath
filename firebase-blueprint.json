@@ -6,8 +6,6 @@
       "type": "object",
       "properties": {
         "uid": { "type": "string" },
-        "email": { "type": "string", "format": "email" },
-        "displayName": { "type": "string" },
         "settings": {
           "type": "object",
           "properties": {

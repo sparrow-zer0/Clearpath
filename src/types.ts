@@ -72,8 +72,6 @@ export interface Achievement {
 
 export interface UserProfile {
   uid: string;
-  email: string;
-  displayName?: string;
   settings: UserSettings;
   habits: DailyHabits;
   monthlyHabits: MonthlyHabits;

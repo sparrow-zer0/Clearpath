@@ -105,9 +105,8 @@ service cloud.firestore {
     }
 
     function isValidUser(data) {
-      return data.keys().hasAll(['uid', 'email', 'settings', 'habits', 'monthlyHabits']) &&
+      return data.keys().hasAll(['uid', 'settings', 'habits', 'monthlyHabits']) &&
              data.uid == request.auth.uid &&
-             isValidEmail(data.email) &&
              data.settings is map &&
              data.habits is map &&
              isValidMonthlyHabits(data.monthlyHabits) &&

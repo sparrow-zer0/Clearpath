@@ -6,7 +6,7 @@ import { ACHIEVEMENTS } from '../achievements';
 import { handleFirestoreError, OperationType } from '../lib/firestoreErrors';
 
 interface AuthContextType {
-  user: UserProfile | null;
+  user: (UserProfile & { email: string; displayName: string }) | null;
   loading: boolean;
   login: () => Promise<void>;
   logout: () => Promise<void>;
@@ -20,7 +20,7 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<UserProfile | null>(null);
+  const [user, setUser] = useState<(UserProfile & { email: string; displayName: string }) | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -87,15 +87,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             if (needsUpdate) {
               await setDoc(userDocRef, updatePayload, { merge: true });
             } else {
-              setUser(userData);
+              setUser({
+                ...userData,
+                email: firebaseUser.email || '',
+                displayName: firebaseUser.displayName || ''
+              });
             }
           } else {
             // Initialize new user
             const today = new Date().toISOString().split('T')[0];
             const newUser: UserProfile = {
               uid: firebaseUser.uid,
-              email: firebaseUser.email || '',
-              displayName: firebaseUser.displayName || '',
               settings: DEFAULT_SETTINGS,
               habits: { ...DEFAULT_HABITS, lastChecked: today },
               monthlyHabits: { ...DEFAULT_MONTHLY_HABITS, lastChecked: today.slice(0, 7) },
@@ -111,7 +113,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               }
             };
             await setDoc(userDocRef, newUser);
-            setUser(newUser);
+            setUser({
+              ...newUser,
+              email: firebaseUser.email || '',
+              displayName: firebaseUser.displayName || ''
+            });
           }
           setLoading(false);
         }, (error) => {
@@ -152,7 +158,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const cleanSettings = Object.fromEntries(Object.entries(newSettings).filter(([_, v]) => v !== undefined));
     const updatedSettings = { ...user.settings, ...cleanSettings };
 
-    setUser(prev => prev ? { ...prev, settings: updatedSettings } : null);
+    setUser(prev => prev ? { 
+      ...prev, 
+      settings: updatedSettings,
+      email: prev.email,
+      displayName: prev.displayName
+    } : null);
 
     if (settingsTimerRef.current) clearTimeout(settingsTimerRef.current);
     settingsTimerRef.current = setTimeout(async () => {
@@ -241,7 +252,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       habits: updatedHabits, 
       streaks: updatedStreaks,
       achievements: updatedAchievements,
-      counters: updatedCounters
+      counters: updatedCounters,
+      email: prev.email,
+      displayName: prev.displayName
     } : null);
 
     // Debounce the Firestore write
@@ -272,7 +285,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const currentMonth = today.slice(0, 7);
     const updatedMonthlyHabits = { ...user.monthlyHabits, ...newHabits, lastChecked: currentMonth };
     
-    setUser(prev => prev ? { ...prev, monthlyHabits: updatedMonthlyHabits } : null);
+    setUser(prev => prev ? { 
+      ...prev, 
+      monthlyHabits: updatedMonthlyHabits,
+      email: prev.email,
+      displayName: prev.displayName
+    } : null);
 
     if (monthlyHabitTimerRef.current) clearTimeout(monthlyHabitTimerRef.current);
     monthlyHabitTimerRef.current = setTimeout(async () => {
@@ -295,6 +313,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const userDocRef = doc(db, 'users', user.uid);
     const updatedBudget = { ...(user.budget || DEFAULT_BUDGET), ...newBudget };
     
+    setUser(prev => prev ? { 
+      ...prev, 
+      budget: updatedBudget,
+      email: prev.email,
+      displayName: prev.displayName
+    } : null);
+
     try {
       const batch = writeBatch(db);
       batch.set(userDocRef, { budget: updatedBudget }, { merge: true });
@@ -331,7 +356,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
 
     const updatedAchievements = [...(user.achievements || []), newAchievement];
-    setUser(prev => prev ? { ...prev, achievements: updatedAchievements } : null);
+    setUser(prev => prev ? { 
+      ...prev, 
+      achievements: updatedAchievements,
+      email: prev.email,
+      displayName: prev.displayName
+    } : null);
 
     const userDocRef = doc(db, 'users', user.uid);
     try {
