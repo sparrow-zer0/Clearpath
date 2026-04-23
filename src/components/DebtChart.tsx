@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   AreaChart,
   Area,
@@ -13,19 +13,26 @@ import { useDebt } from './DebtContext';
 import { useAuth } from './AuthContext';
 import { formatCurrency } from '../lib/utils';
 
-export default function DebtChart() {
+function DebtChart() {
   const { stats } = useDebt();
   const { user } = useAuth();
 
-  if (stats.projection.length === 0) return null;
-
-  const data = stats.projection.map(p => ({
-    ...p,
-    formattedDate: new Intl.DateTimeFormat(user?.settings.locale || 'en-US', {
+  const data = useMemo(() => {
+    if (!stats.projection || stats.projection.length === 0) return [];
+    
+    // Create formatter once
+    const formatter = new Intl.DateTimeFormat(user?.settings.locale || 'en-US', {
       month: 'short',
       year: '2-digit'
-    }).format(new Date(p.date))
-  }));
+    });
+
+    return stats.projection.map(p => ({
+      ...p,
+      formattedDate: formatter.format(new Date(p.date))
+    }));
+  }, [stats.projection, user?.settings.locale]);
+
+  if (data.length === 0) return null;
 
   const CustomTooltip = ({ active, payload, label }: any) => {
     if (active && payload && payload.length) {
@@ -108,3 +115,5 @@ export default function DebtChart() {
     </div>
   );
 }
+
+export default React.memo(DebtChart);

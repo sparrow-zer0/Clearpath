@@ -97,18 +97,30 @@ const QUESTIONS: Question[] = [
 export default function DecisionLab() {
   const { debts, stats } = useDebt();
   const { user } = useAuth();
-  const [activeLab, setActiveLab] = useState<'impulse' | 'strategy'>('impulse');
+  const [activeLab, setActiveLab] = useState<'impulse' | 'strategy' | 'windfall'>('impulse');
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [isFinished, setIsFinished] = useState(false);
   const [isSimulationMode, setIsSimulationMode] = useState(false);
   const [purchasePrice, setPurchasePrice] = useState('100');
+  const [windfallAmount, setWindfallAmount] = useState('500');
+  const [windfallMethod, setWindfallMethod] = useState<'snowball' | 'avalanche'>('snowball');
+  const [isApplyWindfall, setIsApplyWindfall] = useState(false);
 
   const strategyData = useMemo(() => {
     if (debts.length === 0) return null;
 
-    const snowball = calculatePayoffStats(debts, user?.settings.extraPayment || 0, [], 'snowball');
-    const avalanche = calculatePayoffStats(debts, user?.settings.extraPayment || 0, [], 'avalanche');
+    let simulationDebts = [...debts];
+    if (activeLab === 'windfall' && isApplyWindfall && windfallData) {
+      simulationDebts = debts.map(d => 
+        d.id === windfallData.targetDebt.id 
+          ? { ...d, currentBalance: Math.max(0, d.currentBalance - (parseFloat(windfallAmount) || 0)) } 
+          : { ...d }
+      );
+    }
+
+    const snowball = calculatePayoffStats(simulationDebts, user?.settings.extraPayment || 0, [], 'snowball');
+    const avalanche = calculatePayoffStats(simulationDebts, user?.settings.extraPayment || 0, [], 'avalanche');
 
     const maxLength = Math.max(snowball.projection.length, avalanche.projection.length);
     const chartData = [];
@@ -194,6 +206,70 @@ export default function DecisionLab() {
     };
   }, [isSimulationMode, purchasePrice, debts, stats.projection, user?.settings.extraPayment, user?.settings.locale]);
 
+  const windfallData = useMemo(() => {
+    if (debts.length === 0) return null;
+    const windfall = parseFloat(windfallAmount) || 0;
+    if (windfall <= 0) return null;
+
+    const sorted = debts
+      .filter(d => d.currentBalance > 0)
+      .sort((a, b) => {
+        return windfallMethod === 'avalanche' ? b.apr - a.apr : a.currentBalance - b.currentBalance;
+      });
+
+    if (sorted.length === 0) return null;
+
+    const targetDebt = sorted[0];
+    const simulatedDebts = debts.map(d => 
+      d.id === targetDebt.id 
+        ? { ...d, currentBalance: Math.max(0, d.currentBalance - windfall) } 
+        : { ...d }
+    );
+
+    const baselineStats = calculatePayoffStats(debts, user?.settings.extraPayment || 0, [], user?.settings.payoffMethod);
+    const windfallStats = calculatePayoffStats(simulatedDebts, user?.settings.extraPayment || 0, [], user?.settings.payoffMethod);
+
+    const interestSaved = baselineStats.projection[baselineStats.projection.length - 1].totalInterestPaid - 
+                        windfallStats.projection[windfallStats.projection.length - 1].totalInterestPaid;
+    const monthsSaved = baselineStats.estimatedMonthsLeft - windfallStats.estimatedMonthsLeft;
+    
+    // Calculate days saved roughly (30 days/month)
+    const daysSavedTotal = (baselineStats.estimatedMonthsLeft - windfallStats.estimatedMonthsLeft) * 30;
+
+    // Estimate freedom date for this specific debt
+    const payoffMonth = windfallStats.debtPayoffMonths[targetDebt.id];
+    const freedomDate = new Date();
+    freedomDate.setMonth(freedomDate.getMonth() + payoffMonth);
+
+    // Dynamic Chart Data
+    const maxLength = Math.max(baselineStats.projection.length, windfallStats.projection.length);
+    const chartData = [];
+    for (let i = 0; i < maxLength; i++) {
+        const b = baselineStats.projection[i];
+        const w = windfallStats.projection[i];
+        const date = new Date();
+        date.setMonth(date.getMonth() + i);
+        chartData.push({
+            month: i,
+            formattedDate: new Intl.DateTimeFormat(user?.settings.locale || 'en-US', { month: 'short', year: '2-digit' }).format(date),
+            baseline: b?.remainingBalance ?? 0,
+            windfall: w?.remainingBalance ?? 0
+        });
+    }
+
+    return {
+      targetDebt,
+      interestSaved,
+      monthsSaved,
+      daysSavedTotal,
+      freedomDate,
+      chartData,
+      isFullyPaid: targetDebt.currentBalance <= windfall,
+      portfolioBaseline: baselineStats,
+      portfolioWindfall: windfallStats
+    };
+  }, [debts, windfallAmount, windfallMethod, user?.settings.extraPayment, user?.settings.payoffMethod, user?.settings.locale]);
+
   const currentQuestion = QUESTIONS[step];
   const progress = ((step + 1) / QUESTIONS.length) * 100;
 
@@ -268,28 +344,39 @@ export default function DecisionLab() {
         </div>
         <h1 className="text-3xl font-sans font-medium tracking-tight">Decision Lab</h1>
         
-        <div className="flex bg-gray-100 dark:bg-gray-800 p-1 rounded-2xl w-full max-w-sm mx-auto">
+        <div className="flex bg-gray-100 dark:bg-gray-800 p-1 rounded-2xl w-full max-w-md mx-auto">
           <button
-            onClick={() => setActiveLab('impulse')}
+            onClick={() => { setActiveLab('impulse'); setIsApplyWindfall(false); }}
             className={cn(
-              "flex-1 py-2 text-xs font-mono uppercase tracking-widest rounded-xl transition-all",
+              "flex-1 py-2 text-[10px] md:text-xs font-mono uppercase tracking-widest rounded-xl transition-all",
               activeLab === 'impulse' 
                 ? "bg-white dark:bg-gray-700 shadow-sm text-black dark:text-white" 
                 : "text-gray-500 hover:text-black dark:hover:text-white"
             )}
           >
-            Impulse Lab
+            Impulse
           </button>
           <button
-            onClick={() => setActiveLab('strategy')}
+            onClick={() => { setActiveLab('strategy'); setIsApplyWindfall(false); }}
             className={cn(
-              "flex-1 py-2 text-xs font-mono uppercase tracking-widest rounded-xl transition-all",
+              "flex-1 py-2 text-[10px] md:text-xs font-mono uppercase tracking-widest rounded-xl transition-all",
               activeLab === 'strategy' 
                 ? "bg-white dark:bg-gray-700 shadow-sm text-black dark:text-white" 
                 : "text-gray-500 hover:text-black dark:hover:text-white"
             )}
           >
-            Strategy Lab
+            Strategy
+          </button>
+          <button
+            onClick={() => setActiveLab('windfall')}
+            className={cn(
+              "flex-1 py-2 text-[10px] md:text-xs font-mono uppercase tracking-widest rounded-xl transition-all",
+              activeLab === 'windfall' 
+                ? "bg-white dark:bg-gray-700 shadow-sm text-black dark:text-white" 
+                : "text-gray-500 hover:text-black dark:hover:text-white"
+            )}
+          >
+            Windfall
           </button>
         </div>
       </div>
@@ -635,6 +722,250 @@ export default function DecisionLab() {
         </div>
       </>
     </div>
+    ) : activeLab === 'windfall' ? (
+      <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+        <p className="text-gray-500 dark:text-gray-400 font-mono text-xs text-center uppercase tracking-widest">Windfall Catalyst</p>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+          <div className="space-y-6">
+            <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 p-8 rounded-3xl space-y-8 shadow-xl shadow-black/5">
+              <div className="space-y-4">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 rounded-xl bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400">
+                    <Zap className="w-5 h-5" />
+                  </div>
+                  <h3 className="text-lg font-medium">Lump Sum Injection</h3>
+                </div>
+                <p className="text-sm text-gray-500">How much extra can you put toward your debt right now?</p>
+              </div>
+
+              <div className="space-y-6">
+                <div className="space-y-2">
+                  <label className="text-[10px] font-mono text-gray-400 uppercase tracking-widest">Windfall Amount</label>
+                  <div className="flex items-center gap-3 bg-gray-50 dark:bg-black p-4 rounded-2xl border border-gray-100 dark:border-gray-800">
+                    <span className="text-gray-400 font-mono">$</span>
+                    <input 
+                      type="number"
+                      value={windfallAmount}
+                      onChange={e => setWindfallAmount(e.target.value)}
+                      className="bg-transparent border-none p-0 text-xl focus:ring-0 font-mono w-full"
+                      placeholder="0.00"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-[10px] font-mono text-gray-400 uppercase tracking-widest">Prioritization Method</label>
+                  <div className="grid grid-cols-2 gap-2 p-1 bg-gray-50 dark:bg-black rounded-2xl border border-gray-100 dark:border-gray-800">
+                    <button
+                      onClick={() => setWindfallMethod('snowball')}
+                      className={cn(
+                        "py-3 px-4 rounded-xl text-xs font-mono uppercase tracking-widest transition-all",
+                        windfallMethod === 'snowball' 
+                          ? "bg-white dark:bg-gray-800 shadow-sm text-blue-500 font-bold" 
+                          : "text-gray-500 hover:text-black dark:hover:text-white"
+                      )}
+                    >
+                      Momentum
+                    </button>
+                    <button
+                      onClick={() => setWindfallMethod('avalanche')}
+                      className={cn(
+                        "py-3 px-4 rounded-xl text-xs font-mono uppercase tracking-widest transition-all",
+                        windfallMethod === 'avalanche' 
+                          ? "bg-white dark:bg-gray-800 shadow-sm text-emerald-500 font-bold" 
+                          : "text-gray-500 hover:text-black dark:hover:text-white"
+                      )}
+                    >
+                      Math
+                    </button>
+                  </div>
+                </div>
+
+                <button 
+                  onClick={() => setIsApplyWindfall(!isApplyWindfall)}
+                  className={cn(
+                    "w-full py-4 rounded-2xl font-medium transition-all flex items-center justify-center gap-2 shadow-lg",
+                    isApplyWindfall 
+                      ? "bg-emerald-500 text-white shadow-emerald-500/20 active:scale-95" 
+                      : "bg-black dark:bg-white text-white dark:text-black hover:opacity-90 active:scale-95 shadow-black/10"
+                  )}
+                >
+                  {isApplyWindfall ? <CheckCircle2 className="w-4 h-4" /> : <TrendingUp className="w-4 h-4" />}
+                  {isApplyWindfall ? "Simulation Active" : "Apply to Simulation"}
+                </button>
+              </div>
+            </div>
+
+            <AnimatePresence>
+              {isApplyWindfall && windfallData && (
+                <motion.div 
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  className="overflow-hidden"
+                >
+                  <div className="p-6 bg-emerald-500/10 border border-emerald-500/20 rounded-2xl space-y-4">
+                    <div className="flex items-center gap-2 text-[10px] font-mono text-emerald-600 dark:text-emerald-400 uppercase font-bold tracking-widest">
+                      <Zap className="w-3 h-3" />
+                      Global Portfolio Shift
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <p className="text-[10px] font-mono text-gray-400 uppercase tracking-widest mb-1">Old Total Freedom</p>
+                        <p className="text-sm font-bold text-gray-500 line-through decoration-red-500/40">
+                          {windfallData.portfolioBaseline.estimatedMonthsLeft} Months
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] font-mono text-gray-400 uppercase tracking-widest mb-1">New Total Freedom</p>
+                        <p className="text-xl font-bold text-emerald-600 dark:text-emerald-400">
+                          {windfallData.portfolioWindfall.estimatedMonthsLeft} Months
+                        </p>
+                      </div>
+                    </div>
+                    <p className="text-[10px] text-emerald-600/70 dark:text-emerald-400/70 italic border-t border-emerald-500/10 pt-3">
+                      This injection ripple-effects your entire payoff snowball. Switch to the Strategy tab to see the updated method comparison.
+                    </p>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {windfallData && (
+              <div className="p-6 bg-blue-500/5 border border-blue-500/10 rounded-2xl flex gap-4 items-start">
+                <Brain className="w-5 h-5 text-blue-500 flex-shrink-0 mt-1" />
+                <p className="text-xs text-blue-600 dark:text-blue-400 leading-relaxed">
+                  <span className="font-bold uppercase tracking-widest block mb-1">Catalyst Insight</span>
+                  By applying this windfall to your <span className="font-bold">{windfallData.targetDebt.creditorName}</span> ({windfallData.targetDebt.apr}% APR), you're bypassing the "slow burn" of interest on that specific principal.
+                </p>
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-6">
+            <AnimatePresence mode="wait">
+              {windfallData ? (
+                <motion.div
+                  key="results"
+                  initial={{ opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -20 }}
+                  className="space-y-6"
+                >
+                  <div className="bg-white dark:bg-gray-900 border border-amber-200 dark:border-amber-900/50 rounded-3xl p-8 space-y-8 shadow-xl shadow-amber-500/5 relative overflow-hidden group">
+                    <div className="absolute top-0 right-0 p-6 opacity-5 group-hover:scale-110 transition-transform duration-700">
+                      <Zap className="w-32 h-32 text-amber-500" />
+                    </div>
+                    
+                    <div className="space-y-4 relative z-10">
+                      <div className="p-2 w-fit rounded-xl bg-amber-500 text-white">
+                        <ArrowRight className="w-5 h-5" />
+                      </div>
+                      <h3 className="text-xl font-bold tracking-tight">Impact Preview</h3>
+                      <p className="text-sm text-gray-500 leading-relaxed">
+                        If you apply this <span className="font-bold text-black dark:text-white font-mono">{formatCurrency(parseFloat(windfallAmount), user?.settings.currency)}</span> windfall to your <span className="font-bold text-black dark:text-white">{windfallData.targetDebt.creditorName}</span>:
+                      </p>
+                    </div>
+
+                    <div className="space-y-4 relative z-10">
+                      <div className="flex items-start gap-3">
+                        <div className="mt-1 p-1 bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400 rounded-full">
+                          <DollarIcon className="w-3 h-3" />
+                        </div>
+                        <p className="text-sm">
+                          You save <span className="font-bold text-green-600 dark:text-green-400 font-mono">{formatCurrency(windfallData.interestSaved, user?.settings.currency)}</span> in future interest.
+                        </p>
+                      </div>
+                      
+                      <div className="flex items-start gap-3">
+                        <div className="mt-1 p-1 bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-full">
+                          <Clock className="w-3 h-3" />
+                        </div>
+                        <p className="text-sm">
+                          You reach your Freedom Date <span className="font-bold text-blue-600 dark:text-blue-400 font-mono">{windfallData.daysSavedTotal > 0 ? `${windfallData.daysSavedTotal} days` : 'even'}</span> sooner.
+                        </p>
+                      </div>
+
+                      <div className="flex items-start gap-3">
+                        <div className="mt-1 p-1 bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400 rounded-full">
+                          <CheckCircle2 className="w-3 h-3" />
+                        </div>
+                        <p className="text-sm">
+                          {windfallData.isFullyPaid 
+                            ? `You'll be 100% DONE with this debt TODAY!` 
+                            : `You'll be 100% done with this specific debt by ${windfallData.freedomDate.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}!`}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="h-40 w-full relative z-10">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <AreaChart data={windfallData.chartData}>
+                          <defs>
+                            <linearGradient id="colorBaselineWindfall" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="5%" stopColor="#9ca3af" stopOpacity={0.1} />
+                              <stop offset="95%" stopColor="#9ca3af" stopOpacity={0} />
+                            </linearGradient>
+                            <linearGradient id="colorWindfall" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.1} />
+                              <stop offset="95%" stopColor="#f59e0b" stopOpacity={0} />
+                            </linearGradient>
+                          </defs>
+                          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f1f1" />
+                          <Tooltip 
+                            content={({ active, payload }) => {
+                                if (active && payload && payload.length) {
+                                    return (
+                                        <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 p-2 rounded shadow-lg text-[10px] font-mono">
+                                            <p className="text-gray-400">Baseline: {formatCurrency(payload[0].value as number)}</p>
+                                            <p className="text-amber-500 font-bold">Lump Sum: {formatCurrency(payload[1].value as number)}</p>
+                                        </div>
+                                    );
+                                }
+                                return null;
+                            }}
+                          />
+                          <Area
+                            type="monotone"
+                            dataKey="baseline"
+                            stroke="#9ca3af"
+                            strokeWidth={1}
+                            fill="url(#colorBaselineWindfall)"
+                            dot={false}
+                          />
+                          <Area
+                            type="monotone"
+                            dataKey="windfall"
+                            stroke="#f59e0b"
+                            strokeWidth={2}
+                            fill="url(#colorWindfall)"
+                            dot={false}
+                          />
+                        </AreaChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </div>
+
+                  <div className="p-4 border-2 border-dashed border-gray-100 dark:border-gray-800 rounded-3xl text-center">
+                    <p className="text-[10px] font-mono text-gray-400 uppercase tracking-widest">Mathematical Proof</p>
+                    <p className="text-xs text-gray-500 mt-1 italic">
+                      Every $1 applied today kills its ability to accrue interest forever.
+                    </p>
+                  </div>
+                </motion.div>
+              ) : (
+                <div className="h-full flex items-center justify-center p-12 border-2 border-dashed border-gray-100 dark:border-gray-800 rounded-3xl">
+                  <div className="text-center space-y-4">
+                    <DollarIcon className="w-12 h-12 text-gray-200 mx-auto" />
+                    <p className="text-sm text-gray-400 italic">Enter a windfall amount to see the impact card...</p>
+                  </div>
+                </div>
+              )}
+            </AnimatePresence>
+          </div>
+        </div>
+      </div>
     ) : (
         <div className="space-y-8">
           <p className="text-gray-500 dark:text-gray-400 font-mono text-xs text-center uppercase tracking-widest">The Battle of the Methods</p>

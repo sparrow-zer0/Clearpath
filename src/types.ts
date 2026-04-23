@@ -55,6 +55,21 @@ export interface BudgetData {
   customCategories?: CustomCategory[];
 }
 
+export interface Streak {
+  current: number;
+  longest: number;
+  lastUpdate: string; // YYYY-MM-DD
+}
+
+export interface Achievement {
+  id: string;
+  type: 'streak' | 'milestone' | 'habit';
+  title: string;
+  description: string;
+  iconName: string;
+  unlockedAt: string; // ISO String
+}
+
 export interface UserProfile {
   uid: string;
   email: string;
@@ -63,6 +78,16 @@ export interface UserProfile {
   habits: DailyHabits;
   monthlyHabits: MonthlyHabits;
   budget?: BudgetData;
+  achievements?: Achievement[];
+  streaks?: {
+    dailyHabits: Streak;
+    budgetReview: Streak;
+  };
+  counters?: {
+    reviewedBudget: number;
+    didntSpend: number;
+    trackedExpenses: number;
+  };
 }
 
 export type DebtCategory = 'credit_card' | 'student_loan' | 'mortgage' | 'auto_loan' | 'personal_loan' | 'medical' | 'other';

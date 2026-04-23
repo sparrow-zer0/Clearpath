@@ -26,7 +26,7 @@ const DebtContext = createContext<DebtContextType | undefined>(undefined);
 const clean = (obj: any) => Object.fromEntries(Object.entries(obj).filter(([_, v]) => v !== undefined));
 
 export function DebtProvider({ children }: { children: React.ReactNode }) {
-  const { user } = useAuth();
+  const { user, unlockAchievement } = useAuth();
   const [debts, setDebts] = useState<Debt[]>([]);
   const [milestones, setMilestones] = useState<Milestone[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
@@ -488,6 +488,35 @@ export function DebtProvider({ children }: { children: React.ReactNode }) {
     return () => clearTimeout(timer);
 
   }, [debts, milestones, user, stats]);
+
+  // Handle Achievement Unlocking for Payoff Milestones
+  useEffect(() => {
+    if (!user) return;
+
+    const checkPayoffAchievements = async () => {
+      // 1. Check for First Debt Cleared
+      const fullyPaidMilestones = milestones.filter(m => m.completed && m.title.endsWith(': Fully Paid!'));
+      if (fullyPaidMilestones.length >= 1) {
+        unlockAchievement('first-debt-cleared');
+      }
+
+      // 2. Check for 50% Reduction
+      const totalStarting = debts.reduce((acc, d) => acc + d.startingBalance, 0);
+      const totalCurrent = debts.reduce((acc, d) => acc + d.currentBalance, 0);
+      const overallProgress = totalStarting > 0 ? ((totalStarting - totalCurrent) / totalStarting) * 100 : 0;
+
+      if (overallProgress >= 50) {
+        unlockAchievement('payoff-50');
+      }
+
+      // 3. Check for 100% Reduction
+      if (overallProgress >= 100 && debts.length > 0) {
+        unlockAchievement('payoff-100');
+      }
+    };
+
+    checkPayoffAchievements();
+  }, [milestones, debts, stats.totalProgress, user?.uid]);
 
   return (
     <DebtContext.Provider value={{ debts, milestones, payments, stats, addDebt, updateDebt, logPayment, moveDebt, reorderDebts, deleteDebt, addMilestone, updateMilestone, deleteMilestone }}>

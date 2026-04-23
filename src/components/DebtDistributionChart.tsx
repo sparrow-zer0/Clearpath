@@ -11,7 +11,7 @@ import { useDebt } from './DebtContext';
 import { useAuth } from './AuthContext';
 import { formatCurrency } from '../lib/utils';
 
-export default function DebtDistributionChart() {
+function DebtDistributionChart() {
   const { stats } = useDebt();
   const { user } = useAuth();
 
@@ -63,3 +63,5 @@ export default function DebtDistributionChart() {
     </div>
   );
 }
+
+export default React.memo(DebtDistributionChart);

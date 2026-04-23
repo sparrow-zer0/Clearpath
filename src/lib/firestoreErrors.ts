@@ -49,7 +49,14 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
   }
   
   const errorString = JSON.stringify(errInfo);
-  console.error('Firestore Error: ', errorString);
+  
+  // Log a concise error first
+  console.error(`Firestore [${operationType}] Error at ${path}: ${errInfo.error}`);
+  
+  // Only log full debug info if in development mode or if explicitly needed
+  if (process.env.NODE_ENV === 'development') {
+    console.debug('Full Debug Info:', errInfo);
+  }
   
   // Only throw if it's a permission error to help with debugging
   if (errInfo.error.toLowerCase().includes('permission') || errInfo.error.toLowerCase().includes('insufficient')) {

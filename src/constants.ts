@@ -27,7 +27,7 @@ export const FINANCIAL_AFFIRMATIONS = [
   "Financial independence is my natural state of being.",
   "I am worthy of the security I am currently building.",
 
-  // SHORT & PUNCHY (For Mobile UI)
+  // SHORT & PUNCHY
   "Crush the debt. Build the dream.",
   "System: Optimized. Wealth: Incoming.",
   "Progress > Perfection.",
@@ -51,25 +51,103 @@ export const SUPPORTED_CURRENCIES = [
   { code: 'BRL', symbol: 'R$', locale: 'pt-BR', name: 'Brazilian Real' },
 ];
 
-export const DEFAULT_SETTINGS = {
-  locale: 'en-US',
-  language: 'en',
-  currency: 'USD',
-  theme: 'system' as const,
-  extraPayment: 0,
-  payoffMethod: 'snowball' as const,
-  onboardingCompleted: false
+export const INITIAL_APP_STATE = {
+  settings: {
+    locale: 'en-US',
+    language: 'en',
+    currency: 'USD',
+    theme: 'dark' as const,
+    extraPayment: 250, // Default overpayment for better visualization
+    payoffMethod: 'snowball' as const,
+    onboardingCompleted: false
+  },
+  budget: {
+    monthlyIncome: 5000,
+    housing: 1500,
+    utilities: 250,
+    insurance: 150,
+    transportation: 300,
+    minimums: 450,
+    food: 600,
+    subscriptions: 50,
+    fun: 200,
+    emergencyFund: 100,
+    buffer: 100,
+    customCategories: []
+  },
+  exampleDebts: [
+    {
+      id: "ex-cc-1",
+      name: "High Interest Credit Card",
+      currentBalance: 4500,
+      startingBalance: 5000,
+      apr: 24.99,
+      minimumPayment: 150,
+      category: "credit_card",
+      color: "#EF4444"
+    },
+    {
+      id: "ex-loan-1",
+      name: "Personal Loan",
+      currentBalance: 8200,
+      startingBalance: 10000,
+      apr: 12.5,
+      minimumPayment: 220,
+      category: "personal_loan",
+      color: "#8B5CF6"
+    },
+    {
+      id: "ex-car-1",
+      name: "Auto Loan",
+      currentBalance: 15000,
+      startingBalance: 22000,
+      apr: 4.5,
+      minimumPayment: 450,
+      category: "auto_loan",
+      color: "#F59E0B"
+    }
+  ],
+  exampleMilestones: [
+    {
+      id: "m-1",
+      title: "First $1k Paid",
+      type: "debt",
+      targetValue: 1000,
+      currentValue: 1000,
+      completed: true,
+      completedAt: "2026-03-01T12:00:00Z"
+    },
+    {
+      id: "m-2",
+      title: "Emergency Fund Starter",
+      type: "savings",
+      targetValue: 1000,
+      currentValue: 500,
+      completed: false,
+      monthlyAllocation: 100
+    },
+    {
+      id: "m-3",
+      title: "Pay off Credit Card",
+      type: "debt",
+      targetValue: 4500,
+      currentValue: 0,
+      completed: false
+    }
+  ]
 };
 
+// Legacy Support exports
+export const DEFAULT_SETTINGS = INITIAL_APP_STATE.settings;
+export const DEFAULT_BUDGET = INITIAL_APP_STATE.budget;
 export const DEFAULT_HABITS = {
   lastChecked: new Date().toISOString().split('T')[0],
   didntSpend: false,
   reviewedBudget: false,
   trackedExpenses: false
 };
-
 export const DEFAULT_MONTHLY_HABITS = {
-  lastChecked: new Date().toISOString().split('T')[0].slice(0, 7), // YYYY-MM
+  lastChecked: new Date().toISOString().split('T')[0].slice(0, 7),
   addedToSavings: false,
   reviewedGoals: false,
   prioritizedMealPrep: false,
@@ -77,31 +155,3 @@ export const DEFAULT_MONTHLY_HABITS = {
   emergencyFundContribution: false,
   checkedBalanceTransfer: false
 };
-
-export const DEFAULT_BUDGET = {
-  monthlyIncome: 0,
-  housing: 0,
-  utilities: 0,
-  insurance: 0,
-  transportation: 0,
-  minimums: 0,
-  food: 0,
-  subscriptions: 0,
-  fun: 0,
-  emergencyFund: 0,
-  buffer: 0,
-  customCategories: [] as any[]
-};
-
-/*export const FINANCIAL_AFFIRMATIONS = [
-  "I am in control of my finances and my future.",
-  "Every dollar I pay off is a step toward freedom.",
-  "I am disciplined and focused on my financial goals.",
-  "My debt does not define me; my progress does.",
-  "I am capable of managing my money wisely.",
-  "Financial freedom is within my reach.",
-  "I choose to spend my money on things that matter.",
-  "I am building a life of abundance and security.",
-  "I am proud of the progress I am making.",
-  "I am worthy of a debt-free life."
-];*/

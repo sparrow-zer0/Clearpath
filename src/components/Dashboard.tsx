@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Plus, Settings, CheckCircle2, TrendingDown, Calendar, Award, DollarSign, Clock, ChevronRight, Pencil, HelpCircle, Flame, Trophy, PartyPopper, Sparkles, Star } from 'lucide-react';
 import { useAuth } from './AuthContext';
@@ -8,6 +8,7 @@ import { FINANCIAL_AFFIRMATIONS } from '../constants';
 import { db, collection, query, orderBy, onSnapshot } from '../firebase';
 import DebtChart from './DebtChart';
 import DebtDistributionChart from './DebtDistributionChart';
+import AchievementsSection from './AchievementsSection';
 
 export default function Dashboard({ onOpenMenu, onEditDebt }: { onOpenMenu: () => void, onEditDebt: (debt: any) => void }) {
   const { user, updateHabits } = useAuth();
@@ -42,17 +43,17 @@ export default function Dashboard({ onOpenMenu, onEditDebt }: { onOpenMenu: () =
       const today = new Date();
       const todayStr = today.toISOString().split('T')[0];
       
-      const isAllDone = (log: any) => log && log.didntSpend && log.reviewedBudget && log.trackedExpenses;
+      const isAnyDone = (log: any) => log && (log.didntSpend || log.reviewedBudget || log.trackedExpenses);
 
       let checkDate = new Date();
       let todayLog = logMap.get(todayStr);
       
-      if (isAllDone(todayLog)) {
+      if (isAnyDone(todayLog)) {
         current = 1;
         while (true) {
           checkDate.setDate(checkDate.getDate() - 1);
           const dStr = checkDate.toISOString().split('T')[0];
-          if (isAllDone(logMap.get(dStr))) {
+          if (isAnyDone(logMap.get(dStr))) {
             current++;
           } else {
             break;
@@ -63,13 +64,13 @@ export default function Dashboard({ onOpenMenu, onEditDebt }: { onOpenMenu: () =
         let yesterday = new Date();
         yesterday.setDate(yesterday.getDate() - 1);
         const yesterdayStr = yesterday.toISOString().split('T')[0];
-        if (isAllDone(logMap.get(yesterdayStr))) {
+        if (isAnyDone(logMap.get(yesterdayStr))) {
           current = 1;
           checkDate = new Date(yesterday);
           while (true) {
             checkDate.setDate(checkDate.getDate() - 1);
             const dStr = checkDate.toISOString().split('T')[0];
-            if (isAllDone(logMap.get(dStr))) {
+            if (isAnyDone(logMap.get(dStr))) {
               current++;
             } else {
               break;
@@ -87,7 +88,7 @@ export default function Dashboard({ onOpenMenu, onEditDebt }: { onOpenMenu: () =
         
         while (d <= end) {
           const dStr = d.toISOString().split('T')[0];
-          if (isAllDone(logMap.get(dStr))) {
+          if (isAnyDone(logMap.get(dStr))) {
             tempLongest++;
             if (tempLongest > longest) longest = tempLongest;
           } else {
@@ -103,18 +104,18 @@ export default function Dashboard({ onOpenMenu, onEditDebt }: { onOpenMenu: () =
     return () => unsubscribe();
   }, [user]);
 
-  const sortedDebts = [...debts]
+  const sortedDebts = useMemo(() => [...debts]
     .filter(d => d.currentBalance > 0)
     .sort((a, b) => {
       if (user?.settings.payoffMethod === 'avalanche') {
         return b.apr - a.apr;
       }
       return a.currentBalance - b.currentBalance;
-    });
+    }), [debts, user?.settings.payoffMethod]);
 
-  const completedDebts = debts.filter(d => d.currentBalance <= 0);
-  const currentPayoffId = sortedDebts.length > 0 ? sortedDebts[0].id : null;
-  const isDebtFree = debts.length > 0 && debts.every(d => d.currentBalance <= 0);
+  const completedDebts = useMemo(() => debts.filter(d => d.currentBalance <= 0), [debts]);
+  const currentPayoffId = useMemo(() => sortedDebts.length > 0 ? sortedDebts[0].id : null, [sortedDebts]);
+  const isDebtFree = useMemo(() => debts.length > 0 && debts.every(d => d.currentBalance <= 0), [debts]);
 
   useEffect(() => {
     const randomAffirmation = FINANCIAL_AFFIRMATIONS[Math.floor(Math.random() * FINANCIAL_AFFIRMATIONS.length)];
@@ -501,6 +502,11 @@ export default function Dashboard({ onOpenMenu, onEditDebt }: { onOpenMenu: () =
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         <DebtChart />
         <DebtDistributionChart />
+      </section>
+
+      {/* Achievements Section */}
+      <section>
+        <AchievementsSection />
       </section>
 
       {/* Individual Information */}

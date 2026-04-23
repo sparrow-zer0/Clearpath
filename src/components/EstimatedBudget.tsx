@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { DollarSign, ShieldCheck, Zap, Heart, Info, AlertTriangle, CheckCircle2, TrendingUp, HelpCircle, Calculator, ChevronUp, ChevronDown, RotateCcw, Loader2, BarChart3, Download, Plus, Trash2 } from 'lucide-react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend, BarChart, Bar, XAxis, YAxis, CartesianGrid } from 'recharts';
@@ -178,22 +178,22 @@ export default function EstimatedBudget() {
     debouncedUpdateBudget({ customCategories: updatedCategories });
   };
 
-  const totalEssentials = budget.housing + budget.utilities + budget.insurance + budget.transportation + budget.minimums;
-  const totalCustomCategories = (budget.customCategories || []).reduce((acc, cat) => acc + cat.amount, 0);
+  const totalEssentials = useMemo(() => budget.housing + budget.utilities + budget.insurance + budget.transportation + budget.minimums, [budget]);
+  const totalCustomCategories = useMemo(() => (budget.customCategories || []).reduce((acc, cat) => acc + cat.amount, 0), [budget.customCategories]);
   
-  const savingsMilestones = milestones.filter(m => m.type === 'savings' && !m.completed);
-  const totalSavingsAllocations = savingsMilestones.reduce((acc, m) => acc + (m.monthlyAllocation || 0), 0);
+  const savingsMilestones = useMemo(() => milestones.filter(m => m.type === 'savings' && !m.completed), [milestones]);
+  const totalSavingsAllocations = useMemo(() => savingsMilestones.reduce((acc, m) => acc + (m.monthlyAllocation || 0), 0), [savingsMilestones]);
 
-  const totalLifestyle = budget.food + budget.subscriptions + budget.fun + budget.emergencyFund + budget.buffer + totalCustomCategories + totalSavingsAllocations;
-  const totalExpenses = totalEssentials + totalLifestyle;
-  const payoffPower = budget.monthlyIncome - totalExpenses;
+  const totalLifestyle = useMemo(() => budget.food + budget.subscriptions + budget.fun + budget.emergencyFund + budget.buffer + totalCustomCategories + totalSavingsAllocations, [budget, totalCustomCategories, totalSavingsAllocations]);
+  const totalExpenses = useMemo(() => totalEssentials + totalLifestyle, [totalEssentials, totalLifestyle]);
+  const payoffPower = useMemo(() => budget.monthlyIncome - totalExpenses, [budget.monthlyIncome, totalExpenses]);
 
   // 50/30/20 Rule Calculations
   const needsFor503020 = totalEssentials;
-  const wantsFor503020 = budget.food + budget.subscriptions + budget.fun + totalCustomCategories;
-  const savingsFor503020 = budget.emergencyFund + budget.buffer + totalSavingsAllocations + Math.max(0, payoffPower);
+  const wantsFor503020 = useMemo(() => budget.food + budget.subscriptions + budget.fun + totalCustomCategories, [budget, totalCustomCategories]);
+  const savingsFor503020 = useMemo(() => budget.emergencyFund + budget.buffer + totalSavingsAllocations + Math.max(0, payoffPower), [budget, totalSavingsAllocations, payoffPower]);
 
-  const chartData = [
+  const chartData = useMemo(() => [
     { 
       name: 'Essentials', 
       value: totalEssentials, 
@@ -209,16 +209,16 @@ export default function EstimatedBudget() {
       value: totalSavingsAllocations, 
       color: isDark ? '#10b981' : '#059669' 
     }
-  ].filter(item => item.value > 0);
+  ].filter(item => item.value > 0), [totalEssentials, totalLifestyle, totalSavingsAllocations, isDark]);
 
-  const getStatus = () => {
+  const status = useMemo(() => {
     if (budget.monthlyIncome === 0) return { color: 'gray', text: 'Enter your income to begin', icon: Info };
     if (totalEssentials > budget.monthlyIncome) return { color: 'red', text: 'Essentials exceed income. System at risk!', icon: AlertTriangle };
     if (totalExpenses > budget.monthlyIncome) return { color: 'yellow', text: 'Survival mode. No snowball power detected.', icon: TrendingUp };
     return { color: 'green', text: `System Optimal! You have ${formatCurrency(payoffPower)} available for your Debt Payoff.`, icon: CheckCircle2 };
-  };
+  }, [budget.monthlyIncome, totalEssentials, totalExpenses, payoffPower]);
 
-  const getOptimizationTip = () => {
+  const tip = useMemo(() => {
     if (budget.monthlyIncome === 0) return null;
 
     const lifestyleRatio = totalLifestyle / budget.monthlyIncome;
@@ -263,10 +263,7 @@ export default function EstimatedBudget() {
     }
 
     return null;
-  };
-
-  const status = getStatus();
-  const tip = getOptimizationTip();
+  }, [budget, totalLifestyle, totalEssentials, debts, user?.settings.extraPayment, user?.settings.payoffMethod, milestones]);
 
   const getFieldStatus = (value: number, yellowThreshold: number) => {
     if (budget.monthlyIncome === 0) return 'default';

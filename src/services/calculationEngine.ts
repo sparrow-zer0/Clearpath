@@ -1,14 +1,17 @@
 import { Debt, AggregateStats, Milestone, CategoryDistribution } from '../types';
 import { sortMilestones } from '../lib/utils';
 
+/**
+ * Senior Analyst Constants: Visual tokens for charts
+ */
 const CATEGORY_COLORS: Record<string, string> = {
-  credit_card: '#EF4444', // Red
-  student_loan: '#3B82F6', // Blue
-  mortgage: '#10B981', // Green
-  auto_loan: '#F59E0B', // Amber
-  personal_loan: '#8B5CF6', // Violet
-  medical: '#EC4899', // Pink
-  other: '#6B7280', // Gray
+  credit_card: '#EF4444',
+  student_loan: '#3B82F6',
+  mortgage: '#10B981',
+  auto_loan: '#F59E0B',
+  personal_loan: '#8B5CF6',
+  medical: '#EC4899',
+  other: '#6B7280',
 };
 
 export interface ProjectionPoint {
@@ -18,140 +21,169 @@ export interface ProjectionPoint {
   totalInterestPaid: number;
 }
 
+/**
+ * PHASE 1: Data Analytics - Categorical breakdown
+ */
+function getCategoryDistribution(debts: Debt[]): CategoryDistribution[] {
+  const categoryMap = new Map<string, number>();
+  debts.forEach((debt) => {
+    const category = debt.category || 'other';
+    const current = categoryMap.get(category) || 0;
+    categoryMap.set(category, current + debt.currentBalance);
+  });
+
+  return Array.from(categoryMap.entries())
+    .map(([category, value]) => ({
+      category: category.replace('_', ' '),
+      value,
+      color: CATEGORY_COLORS[category] || CATEGORY_COLORS.other,
+    }))
+    .sort((a, b) => b.value - a.value);
+}
+
+/**
+ * PHASE 2: Core Simulation Engine (DRY logic for Snowball/Avalanche)
+ */
+function runPayoffSimulation(
+  sortedDebts: Debt[],
+  extraMonthlyPayment: number,
+  startDateStr: string
+): { 
+  projection: ProjectionPoint[]; 
+  totalInterestPaid: number; 
+  monthsToPayoff: number;
+  debtPayoffMonths: Record<string, number>;
+} {
+  const simulatedDebts = sortedDebts.map((d) => ({ 
+    ...d, 
+    remainingTerm: 0, 
+    isPaidOffInSim: false 
+  }));
+  
+  const projection: ProjectionPoint[] = [];
+  let totalInterestPaidAccrued = 0;
+  let monthsElapsed = 0;
+  let currentSystemBalance = simulatedDebts.reduce((sum, d) => sum + d.currentBalance, 0);
+
+  // Reference Month 0
+  projection.push({
+    month: 0,
+    date: startDateStr,
+    remainingBalance: currentSystemBalance,
+    totalInterestPaid: 0,
+  });
+
+  const SYSTEM_LIMIT_MONTHS = 600; // 50-year safety ceiling
+
+  while (currentSystemBalance > 0 && monthsElapsed < SYSTEM_LIMIT_MONTHS) {
+    monthsElapsed++;
+    let leftoverSnowballPayment = extraMonthlyPayment;
+    let newSnapshotBalance = 0;
+
+    for (const debt of simulatedDebts) {
+      if (debt.currentBalance <= 0) continue;
+
+      const monthlyApr = (debt.apr || 0) / 100 / 12;
+      const monthlyInterestCharge = debt.currentBalance * monthlyApr;
+      
+      totalInterestPaidAccrued += monthlyInterestCharge;
+      
+      // Apply payment logic: Minimum + Roll-over (Snowball)
+      const plannedPayment = debt.minimumPayment + leftoverSnowballPayment;
+      leftoverSnowballPayment = 0;
+
+      const totalBalanceWithInterest = debt.currentBalance + monthlyInterestCharge;
+      
+      if (plannedPayment >= totalBalanceWithInterest) {
+        leftoverSnowballPayment = plannedPayment - totalBalanceWithInterest;
+        debt.currentBalance = 0;
+      } else {
+        debt.currentBalance = totalBalanceWithInterest - plannedPayment;
+      }
+
+      if (debt.currentBalance === 0 && !debt.isPaidOffInSim) {
+        debt.remainingTerm = monthsElapsed;
+        debt.isPaidOffInSim = true;
+      }
+      
+      newSnapshotBalance += debt.currentBalance;
+    }
+
+    currentSystemBalance = newSnapshotBalance;
+    const nextDate = new Date(startDateStr);
+    nextDate.setMonth(nextDate.getMonth() + monthsElapsed);
+    
+    projection.push({
+      month: monthsElapsed,
+      date: nextDate.toISOString(),
+      remainingBalance: currentSystemBalance,
+      totalInterestPaid: totalInterestPaidAccrued,
+    });
+  }
+
+  return {
+    projection,
+    totalInterestPaid: totalInterestPaidAccrued,
+    monthsToPayoff: monthsElapsed,
+    debtPayoffMonths: Object.fromEntries(simulatedDebts.map((d) => [d.id, d.remainingTerm])),
+  };
+}
+
+/**
+ * PHASE 3: Comparison logic (Calculates "The Cost of Doing Nothing")
+ */
+function calculateBaselineInterest(debts: Debt[]): number {
+  let totalInterest = 0;
+  for (const debt of debts) {
+    let balance = debt.currentBalance;
+    const monthlyApr = (debt.apr || 0) / 100 / 12;
+    let iterations = 0;
+
+    while (balance > 0 && iterations < 1200) {
+      iterations++;
+      const interest = balance * monthlyApr;
+      if (debt.minimumPayment <= interest) {
+        totalInterest += 999999; // Represents unsustainable debt
+        break;
+      }
+      totalInterest += interest;
+      balance = balance + interest - debt.minimumPayment;
+    }
+  }
+  return totalInterest;
+}
+
+/**
+ * MAIN ENTRY POINT: Orchestrates the calculation suite
+ */
 export function calculatePayoffStats(
   debts: Debt[],
   extraPayment: number,
   milestones: Milestone[],
   payoffMethod: 'snowball' | 'avalanche' = 'snowball'
 ): AggregateStats & { projection: ProjectionPoint[] } {
-  if (debts.length === 0) {
-    return {
-      totalDebt: 0,
-      totalPaid: 0,
-      estimatedMonthsLeft: 0,
-      totalInterestSaved: 0,
-      nextMilestone: null,
-      totalProgress: 0,
-      projection: [],
-      categoryDistribution: [],
-    };
-  }
+  if (debts.length === 0) return createEmptyStats();
 
-  // Calculate Category Distribution
-  const categoryMap = new Map<string, number>();
-  debts.forEach(debt => {
-    const category = debt.category || 'other';
-    const current = categoryMap.get(category) || 0;
-    categoryMap.set(category, current + debt.currentBalance);
-  });
-
-  const categoryDistribution: CategoryDistribution[] = Array.from(categoryMap.entries()).map(([category, value]) => ({
-    category: (category || 'other').replace('_', ' '),
-    value,
-    color: CATEGORY_COLORS[category] || CATEGORY_COLORS.other,
-  })).sort((a, b) => b.value - a.value);
-
-  // Sort debts by strategy
-  // Snowball: Smallest balance first
-  // Avalanche: Highest interest rate first
   const sortedDebts = [...debts].sort((a, b) => {
-    if (payoffMethod === 'avalanche') {
-      return b.apr - a.apr;
-    }
-    return a.currentBalance - b.currentBalance;
+    return payoffMethod === 'avalanche' 
+      ? b.apr - a.apr 
+      : a.currentBalance - b.currentBalance;
   });
 
-  let totalDebt = 0;
-  let totalStartingBalance = 0;
-  let totalPaid = 0;
-  let currentExtraPayment = extraPayment;
-
-  sortedDebts.forEach(debt => {
-    totalDebt += debt.currentBalance;
-    totalStartingBalance += debt.startingBalance;
-    totalPaid += (debt.startingBalance - debt.currentBalance);
-  });
-
-  // Simulation for projection
-  let months = 0;
-  let simulatedDebts = sortedDebts.map(d => ({ ...d }));
-  let totalInterestWithStrategy = 0;
-  const projection: ProjectionPoint[] = [];
+  const stableStartDate = new Date();
+  stableStartDate.setHours(0, 0, 0, 0);
   
-  // Initial point - use a stable date (start of today) to prevent constant re-projections
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
-  const stableStartDate = now.toISOString();
+  const simulation = runPayoffSimulation(sortedDebts, extraPayment, stableStartDate.toISOString());
+  const baselineInterest = calculateBaselineInterest(debts);
 
-  projection.push({
-    month: 0,
-    date: stableStartDate,
-    remainingBalance: totalDebt,
-    totalInterestPaid: 0,
-  });
-
-  while (simulatedDebts.some(d => d.currentBalance > 0) && months < 600) {
-    months++;
-    let availablePayoff = currentExtraPayment;
-    let currentMonthBalance = 0;
-
-    for (let i = 0; i < simulatedDebts.length; i++) {
-      const debt = simulatedDebts[i];
-      if (debt.currentBalance <= 0) continue;
-
-      // Track how many months it takes for this specific debt to be paid off
-      if (!debt.remainingTerm) {
-        debt.remainingTerm = 0;
-      }
-
-      const monthlyInterest = (debt.currentBalance * (debt.apr / 100)) / 12;
-      totalInterestWithStrategy += monthlyInterest;
-      
-      let payment = debt.minimumPayment + availablePayoff;
-      availablePayoff = 0;
-
-      if (payment > debt.currentBalance + monthlyInterest) {
-        availablePayoff = payment - (debt.currentBalance + monthlyInterest);
-        debt.currentBalance = 0;
-      } else {
-        debt.currentBalance = debt.currentBalance + monthlyInterest - payment;
-      }
-      
-      if (debt.currentBalance > 0 || (debt.currentBalance === 0 && !debt.isPaidOffInSim)) {
-        debt.remainingTerm = months;
-        if (debt.currentBalance === 0) debt.isPaidOffInSim = true;
-      }
-
-      currentMonthBalance += debt.currentBalance;
-    }
-
-    const date = new Date(stableStartDate);
-    date.setMonth(date.getMonth() + months);
-    
-    projection.push({
-      month: months,
-      date: date.toISOString(),
-      remainingBalance: currentMonthBalance,
-      totalInterestPaid: totalInterestWithStrategy,
-    });
-  }
-
-  // Calculate interest without strategy for comparison (simplified)
-  let totalInterestWithoutStrategy = 0;
-  sortedDebts.forEach(debt => {
-    let balance = debt.currentBalance;
-    while (balance > 0) {
-      const monthlyInterest = (balance * (debt.apr / 100)) / 12;
-      totalInterestWithoutStrategy += monthlyInterest;
-      balance = balance + monthlyInterest - debt.minimumPayment;
-      if (debt.minimumPayment <= monthlyInterest) break;
-    }
-  });
-
+  // Aggregate Metrics
+  const totalDebt = debts.reduce((sum, d) => sum + d.currentBalance, 0);
+  const totalStartingBalance = debts.reduce((sum, d) => sum + d.startingBalance, 0);
+  const totalPaidSoFar = totalStartingBalance - totalDebt;
   const nextMilestone = sortMilestones(milestones).find(m => !m.completed) || null;
-  const totalProgress = totalStartingBalance > 0 ? (totalPaid / totalStartingBalance) * 100 : 0;
+  const totalProgress = totalStartingBalance > 0 ? (totalPaidSoFar / totalStartingBalance) * 100 : 0;
 
-  // Calculate Savings Goals Projections
+  // Calculate Savings Goals Projections (Legacy support)
   const savingsGoalsStats = milestones
     .filter(m => m.type === 'savings' && !m.completed)
     .map(goal => {
@@ -177,22 +209,37 @@ export function calculatePayoffStats(
 
   return {
     totalDebt,
-    totalPaid,
-    estimatedMonthsLeft: months,
-    totalInterestSaved: Math.max(0, totalInterestWithoutStrategy - totalInterestWithStrategy),
+    totalPaid: totalPaidSoFar,
+    estimatedMonthsLeft: simulation.monthsToPayoff,
+    totalInterestSaved: Math.max(0, baselineInterest - simulation.totalInterestPaid),
     nextMilestone,
     totalProgress,
-    projection,
-    categoryDistribution,
-    debtPayoffMonths: Object.fromEntries(simulatedDebts.map(d => [d.id, d.remainingTerm || 0])),
-    savingsGoalsStats
+    projection: simulation.projection,
+    categoryDistribution: getCategoryDistribution(debts),
+    debtPayoffMonths: simulation.debtPayoffMonths,
+    savingsGoalsStats,
+  };
+}
+
+function createEmptyStats() {
+  return {
+    totalDebt: 0, 
+    totalPaid: 0, 
+    estimatedMonthsLeft: 0,
+    totalInterestSaved: 0, 
+    nextMilestone: null, 
+    totalProgress: 0,
+    projection: [], 
+    categoryDistribution: [],
+    debtPayoffMonths: {},
+    savingsGoalsStats: [],
   };
 }
 
 export function calculateIndividualMonths(debt: Debt, extraPayment: number): number {
   let balance = debt.currentBalance;
   let months = 0;
-  const monthlyApr = debt.apr / 100 / 12;
+  const monthlyApr = (debt.apr || 0) / 100 / 12;
 
   while (balance > 0 && months < 600) {
     months++;

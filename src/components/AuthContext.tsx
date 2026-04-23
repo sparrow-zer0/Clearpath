@@ -1,7 +1,8 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { auth, db, onAuthStateChanged, signInWithPopup, googleProvider, signOut, doc, getDoc, setDoc, onSnapshot, writeBatch } from '../firebase';
-import { UserProfile, UserSettings, DailyHabits, MonthlyHabits, BudgetData } from '../types';
+import { UserProfile, UserSettings, DailyHabits, MonthlyHabits, BudgetData, Streak, Achievement } from '../types';
 import { DEFAULT_SETTINGS, DEFAULT_HABITS, DEFAULT_MONTHLY_HABITS, DEFAULT_BUDGET } from '../constants';
+import { ACHIEVEMENTS } from '../achievements';
 import { handleFirestoreError, OperationType } from '../lib/firestoreErrors';
 
 interface AuthContextType {
@@ -13,6 +14,7 @@ interface AuthContextType {
   updateHabits: (habits: Partial<DailyHabits>) => Promise<void>;
   updateMonthlyHabits: (habits: Partial<MonthlyHabits>) => Promise<void>;
   updateBudget: (budget: Partial<BudgetData>) => Promise<void>;
+  unlockAchievement: (achievementId: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -35,6 +37,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             
             let needsUpdate = false;
             const updatePayload: any = {};
+
+            // Initialize streaks if missing
+            if (!userData.streaks) {
+              userData.streaks = {
+                dailyHabits: { current: 0, longest: 0, lastUpdate: '' },
+                budgetReview: { current: 0, longest: 0, lastUpdate: '' }
+              };
+              updatePayload.streaks = userData.streaks;
+              needsUpdate = true;
+            }
+
+            // Initialize achievements if missing
+            if (!userData.achievements) {
+              userData.achievements = [];
+              updatePayload.achievements = userData.achievements;
+              needsUpdate = true;
+            }
+
+            // Initialize counters if missing
+            if (!userData.counters) {
+              userData.counters = {
+                reviewedBudget: 0,
+                didntSpend: 0,
+                trackedExpenses: 0
+              };
+              updatePayload.counters = userData.counters;
+              needsUpdate = true;
+            }
 
             // Check if we need to reset daily habits
             if (userData.habits.lastChecked !== today) {
@@ -69,6 +99,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               settings: DEFAULT_SETTINGS,
               habits: { ...DEFAULT_HABITS, lastChecked: today },
               monthlyHabits: { ...DEFAULT_MONTHLY_HABITS, lastChecked: today.slice(0, 7) },
+              streaks: {
+                dailyHabits: { current: 0, longest: 0, lastUpdate: '' },
+                budgetReview: { current: 0, longest: 0, lastUpdate: '' }
+              },
+              achievements: [],
+              counters: {
+                reviewedBudget: 0,
+                didntSpend: 0,
+                trackedExpenses: 0
+              }
             };
             await setDoc(userDocRef, newUser);
             setUser(newUser);
@@ -134,8 +174,75 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const today = new Date().toISOString().split('T')[0];
     const updatedHabits = { ...user.habits, ...newHabits, lastChecked: today };
     
+    // Gamification Logic: Track Streaks & Counters
+    const updatedStreaks = { ...user.streaks };
+    const updatedAchievements = [...(user.achievements || [])];
+    const updatedCounters = { ...(user.counters || { reviewedBudget: 0, didntSpend: 0, trackedExpenses: 0 }) };
+    
+    // Check if at least one habit is completed today
+    const isAnyHabitDoneToday = updatedHabits.didntSpend || updatedHabits.reviewedBudget || updatedHabits.trackedExpenses;
+    
+    if (isAnyHabitDoneToday && updatedStreaks?.dailyHabits) {
+      const lastUpdate = updatedStreaks.dailyHabits.lastUpdate;
+      const yesterday = new Date();
+      yesterday.setDate(yesterday.getDate() - 1);
+      const yesterdayStr = yesterday.toISOString().split('T')[0];
+
+      if (lastUpdate !== today) {
+        if (lastUpdate === yesterdayStr) {
+          updatedStreaks.dailyHabits.current += 1;
+        } else {
+          updatedStreaks.dailyHabits.current = 1;
+        }
+        updatedStreaks.dailyHabits.lastUpdate = today;
+        if (updatedStreaks.dailyHabits.current > updatedStreaks.dailyHabits.longest) {
+          updatedStreaks.dailyHabits.longest = updatedStreaks.dailyHabits.current;
+        }
+
+        // Check for streak achievements
+        ACHIEVEMENTS.filter(a => a.type === 'streak' && a.criteria.field === 'dailyHabits').forEach(ach => {
+          if (updatedStreaks.dailyHabits.current >= ach.criteria.target && !updatedAchievements.find(ua => ua.id === ach.id)) {
+            updatedAchievements.push({
+              id: ach.id,
+              type: ach.type,
+              title: ach.title,
+              description: ach.description,
+              iconName: ach.iconName,
+              unlockedAt: new Date().toISOString()
+            });
+          }
+        });
+      }
+
+      // Update counters for specific habits - Only increment if being checked for the first time today
+      if (newHabits.reviewedBudget === true && user.habits.reviewedBudget === false) updatedCounters.reviewedBudget += 1;
+      if (newHabits.didntSpend === true && user.habits.didntSpend === false) updatedCounters.didntSpend += 1;
+      if (newHabits.trackedExpenses === true && user.habits.trackedExpenses === false) updatedCounters.trackedExpenses += 1;
+
+      // Check for habit count achievements
+      ACHIEVEMENTS.filter(a => a.type === 'habit' && a.criteria.type === 'habit_count').forEach(ach => {
+        const count = updatedCounters[ach.criteria.field as keyof typeof updatedCounters] || 0;
+        if (count >= ach.criteria.target && !updatedAchievements.find(ua => ua.id === ach.id)) {
+          updatedAchievements.push({
+            id: ach.id,
+            type: ach.type,
+            title: ach.title,
+            description: ach.description,
+            iconName: ach.iconName,
+            unlockedAt: new Date().toISOString()
+          });
+        }
+      });
+    }
+
     // Update local state immediately for snappy UI
-    setUser(prev => prev ? { ...prev, habits: updatedHabits } : null);
+    setUser(prev => prev ? { 
+      ...prev, 
+      habits: updatedHabits, 
+      streaks: updatedStreaks,
+      achievements: updatedAchievements,
+      counters: updatedCounters
+    } : null);
 
     // Debounce the Firestore write
     if (habitTimerRef.current) clearTimeout(habitTimerRef.current);
@@ -144,7 +251,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const userDocRef = doc(db, 'users', user.uid);
       try {
         const batch = writeBatch(db);
-        batch.set(userDocRef, { habits: updatedHabits }, { merge: true });
+        batch.set(userDocRef, { 
+          habits: updatedHabits,
+          streaks: updatedStreaks,
+          achievements: updatedAchievements,
+          counters: updatedCounters
+        }, { merge: true });
         const historyDocRef = doc(db, 'users', user.uid, 'habitHistory', today);
         batch.set(historyDocRef, { date: today, ...updatedHabits, monthlyHabits: user.monthlyHabits }, { merge: true });
         await batch.commit();
@@ -201,8 +313,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const unlockAchievement = async (achievementId: string) => {
+    if (!user) return;
+    const achievementDef = ACHIEVEMENTS.find(a => a.id === achievementId);
+    if (!achievementDef) return;
+
+    const alreadyUnlocked = user.achievements?.find(a => a.id === achievementId);
+    if (alreadyUnlocked) return;
+
+    const newAchievement: Achievement = {
+      id: achievementDef.id,
+      type: achievementDef.type,
+      title: achievementDef.title,
+      description: achievementDef.description,
+      iconName: achievementDef.iconName,
+      unlockedAt: new Date().toISOString()
+    };
+
+    const updatedAchievements = [...(user.achievements || []), newAchievement];
+    setUser(prev => prev ? { ...prev, achievements: updatedAchievements } : null);
+
+    const userDocRef = doc(db, 'users', user.uid);
+    try {
+      await setDoc(userDocRef, { achievements: updatedAchievements }, { merge: true });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `users/${user.uid}/achievements`);
+    }
+  };
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, updateSettings, updateHabits, updateMonthlyHabits, updateBudget }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, updateSettings, updateHabits, updateMonthlyHabits, updateBudget, unlockAchievement }}>
       {children}
     </AuthContext.Provider>
   );
