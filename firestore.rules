@@ -9,10 +9,13 @@ service cloud.firestore {
     // Document ID: userId (UID)
     // Fields:
     //   - uid: string (required)
-    //   - email: string (required, email format)
-    //   - displayName: string (optional)
     //   - settings: map (required)
     //   - habits: map (required)
+    //   - monthlyHabits: map (required)
+    //   - streaks: map (optional)
+    //   - achievements: list (optional)
+    //   - counters: map (optional)
+    //   - budget: map (optional)
     //
     // Collection: users/{userId}/debts
     // Document ID: debtId
@@ -110,7 +113,10 @@ service cloud.firestore {
              data.settings is map &&
              data.habits is map &&
              isValidMonthlyHabits(data.monthlyHabits) &&
-             (!('budget' in data) || isValidBudget(data.budget));
+             (!('budget' in data) || isValidBudget(data.budget)) &&
+             (!('streaks' in data) || data.streaks is map) &&
+             (!('achievements' in data) || data.achievements is list) &&
+             (!('counters' in data) || data.counters is map);
     }
 
     function isValidHabitLog(data) {
@@ -173,6 +179,7 @@ service cloud.firestore {
       allow read: if isOwner(userId);
       allow create: if isOwner(userId) && isValidUser(request.resource.data);
       allow update: if isOwner(userId) && isValidUser(request.resource.data);
+      allow delete: if isOwner(userId);
       
       match /debts/{debtId} {
         allow list: if isOwner(userId);
@@ -201,12 +208,14 @@ service cloud.firestore {
         allow read: if isOwner(userId);
         allow create: if isOwner(userId) && isValidHabitLog(request.resource.data);
         allow update: if isOwner(userId) && isValidHabitLog(request.resource.data);
+        allow delete: if isOwner(userId);
       }
 
       match /budgetHistory/{month} {
         allow read: if isOwner(userId);
         allow create: if isOwner(userId) && isValidBudgetHistory(request.resource.data);
         allow update: if isOwner(userId) && isValidBudgetHistory(request.resource.data);
+        allow delete: if isOwner(userId);
       }
     }
     

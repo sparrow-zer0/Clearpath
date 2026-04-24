@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence, Reorder } from 'motion/react';
-import { X, CreditCard, Award, Settings, LogOut, Moon, Sun, Plus, Trash2, ChevronRight, Pencil, ChevronUp, ChevronDown, Calculator, CheckCircle2, Circle, Monitor, GripVertical, Info, History } from 'lucide-react';
+import { X, CreditCard, Award, Settings, LogOut, Moon, Sun, Plus, Trash2, ChevronRight, Pencil, ChevronUp, ChevronDown, Calculator, CheckCircle2, Circle, Monitor, GripVertical, Info, History, Download, FileText } from 'lucide-react';
 import { useAuth } from './AuthContext';
 import { useDebt } from './DebtContext';
 import { useTheme } from './ThemeContext';
@@ -9,14 +9,32 @@ import { DebtCategory, Debt } from '../types';
 import { calculateIndividualMonths } from '../services/calculationEngine';
 import { SUPPORTED_CURRENCIES } from '../constants';
 
-export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: boolean, onClose: () => void, initialDebtToEdit?: any }) {
-  const { user, logout, updateSettings } = useAuth();
+export default function Menu({ isOpen, onClose, initialDebtToEdit, onOpenAbout }: { isOpen: boolean, onClose: () => void, initialDebtToEdit?: any, onOpenAbout: () => void }) {
+  const { user, logout, updateSettings, deleteAccount, downloadUserData } = useAuth();
   const { debts, milestones, payments, addDebt, updateDebt, deleteDebt, addMilestone, deleteMilestone, updateMilestone, moveDebt, reorderDebts } = useDebt();
   const { theme, setTheme } = useTheme();
   const [activeTab, setActiveTab] = useState<'creditors' | 'milestones' | 'history' | 'settings'>('creditors');
   const [editingMilestoneId, setEditingMilestoneId] = useState<string | null>(null);
   const [editingDebtId, setEditingDebtId] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const handleDeleteAccount = async () => {
+    if (!isDeletingAccount) {
+      if (window.confirm("Are you sure you wish to delete your account? This action is not reversible.")) {
+        setIsDeletingAccount(true);
+        try {
+          await deleteAccount();
+          onClose();
+        } catch (error: any) {
+          setDeleteError(error.message);
+          setIsDeletingAccount(false);
+        }
+      }
+      return;
+    }
+  };
 
   React.useEffect(() => {
     if (initialDebtToEdit && isOpen) {
@@ -863,6 +881,49 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit }: { isOpen: b
                           <span className="font-medium">Log Out</span>
                           <LogOut className="w-5 h-5" />
                         </button>
+
+                        <div className="pt-4 border-t border-gray-100 dark:border-gray-800">
+                          {deleteError && (
+                            <div className="mb-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-100 dark:border-red-900/30 rounded-xl text-red-500 text-xs text-center">
+                              {deleteError}
+                            </div>
+                          )}
+                          <button 
+                            onClick={handleDeleteAccount}
+                            disabled={isDeletingAccount}
+                            className={cn(
+                              "w-full flex items-center justify-between p-4 rounded-xl transition-all font-medium",
+                              isDeletingAccount 
+                                ? "bg-red-500 text-white animate-pulse" 
+                                : "text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20"
+                            )}
+                          >
+                            <span>{isDeletingAccount ? 'Deleting Your Account...' : 'Delete Your Account'}</span>
+                            <Trash2 className="w-5 h-5" />
+                          </button>
+
+                          <p className="mt-2 text-[10px] text-gray-400 text-center px-4">
+                            Deleting your account is permanent and will remove all your data immediately.
+                          </p>
+
+                          <button 
+                            onClick={downloadUserData}
+                            className="w-full flex items-center justify-between p-4 rounded-xl transition-all font-medium text-gray-400 hover:text-black dark:hover:text-white hover:bg-gray-50 dark:hover:bg-gray-900/40"
+                          >
+                            <span>Download Your Data (CSV)</span>
+                            <Download className="w-5 h-5" />
+                          </button>
+
+                          <button 
+                            onClick={onOpenAbout}
+                            className="w-full flex items-center justify-between p-4 rounded-xl transition-all font-medium text-gray-400 hover:text-black dark:hover:text-white hover:bg-gray-50 dark:hover:bg-gray-900/40"
+                          >
+                            <span>About & Privacy</span>
+                            <FileText className="w-5 h-5" />
+                          </button>
+
+
+                        </div>
                       </div>
                     </div>
                   </div>

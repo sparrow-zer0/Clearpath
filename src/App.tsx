@@ -7,6 +7,7 @@ import DecisionLab from './components/DecisionLab';
 import FinancialHabits from './components/FinancialHabits';
 import EstimatedBudget from './components/EstimatedBudget';
 import Onboarding from './components/Onboarding';
+import AboutPrivacy from './components/AboutPrivacy';
 import Menu from './components/Menu';
 import Login from './components/Login';
 import { useTheme } from './components/ThemeContext';
@@ -17,7 +18,7 @@ function AppContent() {
   const { user, loading } = useAuth();
   const { setTheme } = useTheme();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'decision-lab' | 'habits' | 'budget'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'decision-lab' | 'habits' | 'budget' | 'about'>('dashboard');
   const [debtToEdit, setDebtToEdit] = useState<any>(null);
 
   React.useEffect(() => {
@@ -95,6 +96,17 @@ function AppContent() {
               <Calculator className="w-4 h-4" />
               <span className="hidden sm:inline">Estimated Budget</span>
             </button>
+            {activeTab === 'about' && (
+              <button 
+                onClick={() => setActiveTab('about')}
+                className={cn(
+                  "flex items-center gap-2 text-xs md:text-sm font-mono uppercase tracking-widest transition-colors whitespace-nowrap",
+                  "text-black dark:text-white font-bold"
+                )}
+              >
+                <span className="hidden sm:inline">About & Privacy</span>
+              </button>
+            )}
           </div>
           <button 
             onClick={() => setIsMenuOpen(true)}
@@ -112,12 +124,14 @@ function AppContent() {
           <DecisionLab />
         ) : activeTab === 'habits' ? (
           <FinancialHabits />
-        ) : (
+        ) : activeTab === 'budget' ? (
           <EstimatedBudget />
+        ) : (
+          <AboutPrivacy />
         )}
       </main>
 
-      <Menu isOpen={isMenuOpen} onClose={handleCloseMenu} initialDebtToEdit={debtToEdit} />
+      <Menu isOpen={isMenuOpen} onClose={handleCloseMenu} initialDebtToEdit={debtToEdit} onOpenAbout={() => { setActiveTab('about'); setIsMenuOpen(false); }} />
     </div>
   );
 }

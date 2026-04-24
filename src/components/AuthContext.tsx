@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { auth, db, onAuthStateChanged, signInWithPopup, googleProvider, signOut, doc, getDoc, setDoc, onSnapshot, writeBatch } from '../firebase';
+import { auth, db, onAuthStateChanged, signInWithPopup, googleProvider, signOut, doc, getDoc, setDoc, onSnapshot, writeBatch, collection, getDocs } from '../firebase';
 import { UserProfile, UserSettings, DailyHabits, MonthlyHabits, BudgetData, Streak, Achievement } from '../types';
 import { DEFAULT_SETTINGS, DEFAULT_HABITS, DEFAULT_MONTHLY_HABITS, DEFAULT_BUDGET } from '../constants';
 import { ACHIEVEMENTS } from '../achievements';
@@ -15,6 +15,8 @@ interface AuthContextType {
   updateMonthlyHabits: (habits: Partial<MonthlyHabits>) => Promise<void>;
   updateBudget: (budget: Partial<BudgetData>) => Promise<void>;
   unlockAchievement: (achievementId: string) => Promise<void>;
+  deleteAccount: () => Promise<void>;
+  downloadUserData: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -371,8 +373,120 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const deleteAccount = async () => {
+    if (!user) return;
+    const uid = user.uid;
+    const firebaseUser = auth.currentUser;
+
+    try {
+      // 1. Delete Firestore Data
+      const batch = writeBatch(db);
+      
+      const subcollections = ['debts', 'milestones', 'payments', 'habitHistory', 'budgetHistory'];
+      
+      for (const sub of subcollections) {
+        const colRef = collection(db, 'users', uid, sub);
+        const snapshot = await getDocs(colRef);
+        snapshot.docs.forEach(d => {
+          batch.delete(doc(db, 'users', uid, sub, d.id));
+        });
+      }
+      
+      // Delete main user document
+      batch.delete(doc(db, 'users', uid));
+      
+      await batch.commit();
+
+      // 2. Delete Auth Account
+      if (firebaseUser) {
+        await firebaseUser.delete();
+      }
+
+      // 3. Cleanup local state
+      setUser(null);
+    } catch (error: any) {
+      if (error.code === 'auth/requires-recent-login') {
+        throw new Error('Please log out and log back in before deleting your account for security reasons.');
+      }
+      handleFirestoreError(error, OperationType.DELETE, `users/${uid}`);
+      throw error;
+    }
+  };
+
+  const downloadUserData = async () => {
+    if (!user) return;
+    const uid = user.uid;
+
+    try {
+      const data: any[] = [];
+      
+      // 1. Get User Profile info
+      data.push({
+        Type: 'Profile',
+        ID: user.uid,
+        Name: user.displayName,
+        Email: user.email,
+        DateOrMonth: '',
+        Value: '',
+        Details: JSON.stringify({
+          settings: user.settings,
+          habits: user.habits,
+          monthlyHabits: user.monthlyHabits,
+          streaks: user.streaks,
+          achievements: user.achievements,
+          counters: user.counters,
+          budget: user.budget
+        })
+      });
+
+      const subcollections = ['debts', 'milestones', 'payments', 'habitHistory', 'budgetHistory'];
+      
+      for (const sub of subcollections) {
+        const colRef = collection(db, 'users', uid, sub);
+        const snapshot = await getDocs(colRef);
+        snapshot.docs.forEach(d => {
+          const docData = d.data();
+          data.push({
+            Type: sub,
+            ID: d.id,
+            Name: docData.creditorName || docData.title || '',
+            Email: '',
+            DateOrMonth: docData.date || docData.month || docData.targetDate || docData.completedAt || '',
+            Value: docData.currentBalance || docData.amount || docData.targetValue || docData.totalInterestPaid || '',
+            Details: JSON.stringify(docData)
+          });
+        });
+      }
+
+      if (data.length === 0) return;
+      
+      const headers = Object.keys(data[0]);
+      const csvContent = [
+        headers.join(','),
+        ...data.map(row => headers.map(header => {
+          const val = row[header] === null || row[header] === undefined ? '' : row[header];
+          return `"${String(val).replace(/"/g, '""')}"`;
+        }).join(','))
+      ].join('\n');
+
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.setAttribute('href', url);
+      const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+      link.setAttribute('download', `debt_free_data_${timestamp}.csv`);
+      link.style.visibility = 'hidden';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } catch (error) {
+      console.error("Error downloading data:", error);
+      alert("Failed to download data. Please try again.");
+    }
+  };
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, updateSettings, updateHabits, updateMonthlyHabits, updateBudget, unlockAchievement }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, updateSettings, updateHabits, updateMonthlyHabits, updateBudget, unlockAchievement, deleteAccount, downloadUserData }}>
       {children}
     </AuthContext.Provider>
   );
