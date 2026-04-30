@@ -56,7 +56,7 @@ function DebtChart() {
   return (
     <div className="w-full h-[450px] bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-6 space-y-6">
       <h3 className="text-sm font-mono text-gray-500 uppercase tracking-widest">Payoff Projection</h3>
-      <ResponsiveContainer width="100%" height="100%">
+      <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
         <AreaChart
           data={data}
           margin={{ top: 10, right: 10, left: 0, bottom: 20 }}

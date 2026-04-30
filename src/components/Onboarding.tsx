@@ -77,34 +77,38 @@ export default function Onboarding() {
               <div className="grid gap-4">
                 <label className="text-sm font-mono text-gray-500 uppercase tracking-widest">Select Your Payoff Strategy</label>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <button
-                    onClick={() => updateSettings({ payoffMethod: 'snowball' })}
-                    className={cn(
-                      "p-6 rounded-2xl border-2 text-left transition-all",
-                      user?.settings.payoffMethod === 'snowball'
-                        ? "border-black dark:border-white bg-gray-50 dark:bg-gray-900"
-                        : "border-gray-100 dark:border-gray-800 hover:border-gray-200 dark:hover:border-gray-700"
-                    )}
-                  >
-                    <h3 className="font-bold text-lg mb-2">Snowball Method</h3>
-                    <p className="text-sm text-gray-500 dark:text-gray-400">
-                      Pay off smallest balances first for quick psychological wins.
-                    </p>
-                  </button>
-                  <button
-                    onClick={() => updateSettings({ payoffMethod: 'avalanche' })}
-                    className={cn(
-                      "p-6 rounded-2xl border-2 text-left transition-all",
-                      user?.settings.payoffMethod === 'avalanche'
-                        ? "border-black dark:border-white bg-gray-50 dark:bg-gray-900"
-                        : "border-gray-100 dark:border-gray-800 hover:border-gray-200 dark:hover:border-gray-700"
-                    )}
-                  >
-                    <h3 className="font-bold text-lg mb-2">Avalanche Method</h3>
-                    <p className="text-sm text-gray-500 dark:text-gray-400">
-                      Pay off highest interest rates first to save the most money.
-                    </p>
-                  </button>
+                    <button
+                      onClick={() => updateSettings({ payoffMethod: 'snowball' })}
+                      aria-pressed={user?.settings.payoffMethod === 'snowball'}
+                      aria-label="Select Snowball Method"
+                      className={cn(
+                        "p-6 rounded-2xl border-2 text-left transition-all focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white focus-visible:outline-none",
+                        user?.settings.payoffMethod === 'snowball'
+                          ? "border-black dark:border-white bg-gray-50 dark:bg-gray-900"
+                          : "border-gray-100 dark:border-gray-800 hover:border-gray-200 dark:hover:border-gray-700"
+                      )}
+                    >
+                      <h3 className="font-bold text-lg mb-2">Snowball Method</h3>
+                      <p className="text-sm text-gray-600 dark:text-gray-400">
+                        Pay off smallest balances first for quick psychological wins.
+                      </p>
+                    </button>
+                    <button
+                      onClick={() => updateSettings({ payoffMethod: 'avalanche' })}
+                      aria-pressed={user?.settings.payoffMethod === 'avalanche'}
+                      aria-label="Select Avalanche Method"
+                      className={cn(
+                        "p-6 rounded-2xl border-2 text-left transition-all focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white focus-visible:outline-none",
+                        user?.settings.payoffMethod === 'avalanche'
+                          ? "border-black dark:border-white bg-gray-50 dark:bg-gray-900"
+                          : "border-gray-100 dark:border-gray-800 hover:border-gray-200 dark:hover:border-gray-700"
+                      )}
+                    >
+                      <h3 className="font-bold text-lg mb-2">Avalanche Method</h3>
+                      <p className="text-sm text-gray-600 dark:text-gray-400">
+                        Pay off highest interest rates first to save the most money.
+                      </p>
+                    </button>
                 </div>
               </div>
 

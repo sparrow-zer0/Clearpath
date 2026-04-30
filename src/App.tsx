@@ -58,8 +58,10 @@ function AppContent() {
           <div className="flex items-center gap-6 md:gap-8 overflow-x-auto no-scrollbar py-2">
             <button 
               onClick={() => setActiveTab('dashboard')}
+              aria-label="View Dashboard"
+              aria-current={activeTab === 'dashboard' ? 'page' : undefined}
               className={cn(
-                "flex items-center gap-2 text-xs md:text-sm font-mono uppercase tracking-widest transition-colors whitespace-nowrap",
+                "flex items-center gap-2 text-xs md:text-sm font-mono uppercase tracking-widest transition-colors whitespace-nowrap focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white focus-visible:outline-none rounded-sm",
                 activeTab === 'dashboard' ? "text-black dark:text-white font-bold" : "text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
               )}
             >
@@ -68,8 +70,10 @@ function AppContent() {
             </button>
             <button 
               onClick={() => setActiveTab('decision-lab')}
+              aria-label="Open Decision Lab"
+              aria-current={activeTab === 'decision-lab' ? 'page' : undefined}
               className={cn(
-                "flex items-center gap-2 text-xs md:text-sm font-mono uppercase tracking-widest transition-colors whitespace-nowrap",
+                "flex items-center gap-2 text-xs md:text-sm font-mono uppercase tracking-widest transition-colors whitespace-nowrap focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white focus-visible:outline-none rounded-sm",
                 activeTab === 'decision-lab' ? "text-black dark:text-white font-bold" : "text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
               )}
             >
@@ -78,8 +82,10 @@ function AppContent() {
             </button>
             <button 
               onClick={() => setActiveTab('habits')}
+              aria-label="View Financial Habits"
+              aria-current={activeTab === 'habits' ? 'page' : undefined}
               className={cn(
-                "flex items-center gap-2 text-xs md:text-sm font-mono uppercase tracking-widest transition-colors whitespace-nowrap",
+                "flex items-center gap-2 text-xs md:text-sm font-mono uppercase tracking-widest transition-colors whitespace-nowrap focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white focus-visible:outline-none rounded-sm",
                 activeTab === 'habits' ? "text-black dark:text-white font-bold" : "text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
               )}
             >
@@ -88,8 +94,10 @@ function AppContent() {
             </button>
             <button 
               onClick={() => setActiveTab('budget')}
+              aria-label="View Estimated Budget"
+              aria-current={activeTab === 'budget' ? 'page' : undefined}
               className={cn(
-                "flex items-center gap-2 text-xs md:text-sm font-mono uppercase tracking-widest transition-colors whitespace-nowrap",
+                "flex items-center gap-2 text-xs md:text-sm font-mono uppercase tracking-widest transition-colors whitespace-nowrap focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white focus-visible:outline-none rounded-sm",
                 activeTab === 'budget' ? "text-black dark:text-white font-bold" : "text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
               )}
             >
@@ -99,8 +107,10 @@ function AppContent() {
             {activeTab === 'about' && (
               <button 
                 onClick={() => setActiveTab('about')}
+                aria-label="View About and Privacy information"
+                aria-current="page"
                 className={cn(
-                  "flex items-center gap-2 text-xs md:text-sm font-mono uppercase tracking-widest transition-colors whitespace-nowrap",
+                  "flex items-center gap-2 text-xs md:text-sm font-mono uppercase tracking-widest transition-colors whitespace-nowrap focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white focus-visible:outline-none rounded-sm",
                   "text-black dark:text-white font-bold"
                 )}
               >
@@ -110,7 +120,8 @@ function AppContent() {
           </div>
           <button 
             onClick={() => setIsMenuOpen(true)}
-            className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors flex-shrink-0"
+            aria-label="Open Settings Menu"
+            className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors flex-shrink-0 focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white focus-visible:outline-none"
           >
             <Settings className="w-5 h-5 text-black dark:text-white" />
           </button>

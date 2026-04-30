@@ -31,19 +31,19 @@ export default function AboutPrivacy() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8 pt-6">
               <div className="space-y-3">
                 <h4 className="font-bold flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                   No Judgment
                 </h4>
-                <p className="text-gray-500 text-sm leading-relaxed">
+                <p className="text-gray-600 dark:text-gray-400 text-sm leading-relaxed">
                   Debt is a math problem, not a character flaw. We focus on solutions and momentum, not guilt.
                 </p>
               </div>
               <div className="space-y-3">
                 <h4 className="font-bold flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                   Radical Transparency
                 </h4>
-                <p className="text-gray-500 text-sm leading-relaxed">
+                <p className="text-gray-600 dark:text-gray-400 text-sm leading-relaxed">
                   You should always know exactly how your data is used and how your progress is calculated.
                 </p>
               </div>
@@ -64,7 +64,7 @@ export default function AboutPrivacy() {
             </div>
             <div>
               <h2 className="text-xl font-bold tracking-tight">Data Transparency Report</h2>
-              <p className="text-sm text-gray-500">How we handle your sensitive financial information.</p>
+              <p className="text-sm text-gray-600 dark:text-gray-400">How we handle your sensitive financial information.</p>
             </div>
           </div>
 

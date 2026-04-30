@@ -199,10 +199,11 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit, onOpenAbout }
         >
           <div className="max-w-4xl mx-auto px-4 py-12 space-y-12">
             <div className="flex justify-between items-center">
-              <h2 className="text-3xl font-medium text-black dark:text-white">Menu</h2>
+              <h2 className="text-3xl font-medium text-black dark:text-white" id="menu-title">Menu</h2>
               <button 
                 onClick={onClose}
-                className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors"
+                aria-label="Close settings menu"
+                className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white focus-visible:outline-none"
               >
                 <X className="w-8 h-8 text-black dark:text-white" />
               </button>
@@ -745,15 +746,18 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit, onOpenAbout }
                       <h3 className="text-sm font-mono text-gray-500 uppercase tracking-widest">Preferences</h3>
                       <div className="space-y-4">
                         <div className="space-y-2">
-                          <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">Theme</label>
-                          <div className="flex bg-gray-100 dark:bg-gray-800 p-1 rounded-xl">
+                          <label id="theme-label" className="text-xs font-mono text-gray-600 dark:text-gray-400 uppercase tracking-widest">Theme</label>
+                          <div className="flex bg-gray-100 dark:bg-gray-800 p-1 rounded-xl" role="radiogroup" aria-labelledby="theme-label">
                             <button
                               onClick={() => {
                                 setTheme('light');
                                 updateSettings({ theme: 'light' });
                               }}
+                              role="radio"
+                              aria-checked={theme === 'light'}
+                              aria-label="Light theme"
                               className={cn(
-                                "flex-1 py-2 text-xs font-medium rounded-lg transition-all flex items-center justify-center gap-2",
+                                "flex-1 py-2 text-xs font-medium rounded-lg transition-all flex items-center justify-center gap-2 focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white focus-visible:outline-none",
                                 theme === 'light' 
                                   ? "bg-white dark:bg-gray-700 shadow-sm text-black dark:text-white" 
                                   : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
@@ -766,8 +770,11 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit, onOpenAbout }
                                 setTheme('dark');
                                 updateSettings({ theme: 'dark' });
                               }}
+                              role="radio"
+                              aria-checked={theme === 'dark'}
+                              aria-label="Dark theme"
                               className={cn(
-                                "flex-1 py-2 text-xs font-medium rounded-lg transition-all flex items-center justify-center gap-2",
+                                "flex-1 py-2 text-xs font-medium rounded-lg transition-all flex items-center justify-center gap-2 focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white focus-visible:outline-none",
                                 theme === 'dark' 
                                   ? "bg-white dark:bg-gray-700 shadow-sm text-black dark:text-white" 
                                   : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
@@ -780,8 +787,11 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit, onOpenAbout }
                                 setTheme('system');
                                 updateSettings({ theme: 'system' });
                               }}
+                              role="radio"
+                              aria-checked={theme === 'system'}
+                              aria-label="System theme"
                               className={cn(
-                                "flex-1 py-2 text-xs font-medium rounded-lg transition-all flex items-center justify-center gap-2",
+                                "flex-1 py-2 text-xs font-medium rounded-lg transition-all flex items-center justify-center gap-2 focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white focus-visible:outline-none",
                                 theme === 'system' 
                                   ? "bg-white dark:bg-gray-700 shadow-sm text-black dark:text-white" 
                                   : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
@@ -839,7 +849,7 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit, onOpenAbout }
                               Avalanche
                             </button>
                           </div>
-                          <p className="text-[10px] text-gray-500 px-1">
+                          <p className="text-[11px] text-gray-500 px-1">
                             {user?.settings.payoffMethod === 'avalanche' 
                               ? "Avalanche: Prioritizes debts with the highest interest rates first to save money." 
                               : "Snowball: Prioritizes debts with the smallest balances first for psychological wins."}
@@ -902,7 +912,7 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit, onOpenAbout }
                             <Trash2 className="w-5 h-5" />
                           </button>
 
-                          <p className="mt-2 text-[10px] text-gray-400 text-center px-4">
+                          <p className="mt-2 text-[11px] text-gray-400 text-left px-4">
                             Deleting your account is permanent and will remove all your data immediately.
                           </p>
 
@@ -941,9 +951,12 @@ function TabButton({ active, onClick, icon, label }: { active: boolean, onClick:
   return (
     <button 
       onClick={onClick}
+      role="tab"
+      aria-selected={active}
+      aria-controls={`${label.toLowerCase()}-panel`}
       className={cn(
-        "flex items-center gap-2 pb-4 px-2 text-sm font-medium transition-all relative",
-        active ? "text-black dark:text-white" : "text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+        "flex items-center gap-2 pb-4 px-2 text-sm font-medium transition-all relative focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white focus-visible:outline-none rounded-t-sm",
+        active ? "text-black dark:text-white" : "text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
       )}
     >
       {icon}

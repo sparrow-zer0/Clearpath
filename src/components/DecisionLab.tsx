@@ -347,33 +347,39 @@ export default function DecisionLab() {
         <div className="flex bg-gray-100 dark:bg-gray-800 p-1 rounded-2xl w-full max-w-md mx-auto">
           <button
             onClick={() => { setActiveLab('impulse'); setIsApplyWindfall(false); }}
+            aria-label="Impulse Interceptor Lab"
+            aria-current={activeLab === 'impulse' ? 'true' : 'false'}
             className={cn(
-              "flex-1 py-2 text-[10px] md:text-xs font-mono uppercase tracking-widest rounded-xl transition-all",
+              "flex-1 py-2 text-[10px] md:text-xs font-mono uppercase tracking-widest rounded-xl transition-all focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white focus-visible:outline-none",
               activeLab === 'impulse' 
                 ? "bg-white dark:bg-gray-700 shadow-sm text-black dark:text-white" 
-                : "text-gray-500 hover:text-black dark:hover:text-white"
+                : "text-gray-500 dark:text-gray-400 hover:text-black dark:hover:text-white"
             )}
           >
             Impulse
           </button>
           <button
             onClick={() => { setActiveLab('strategy'); setIsApplyWindfall(false); }}
+            aria-label="Strategy Comparison Lab"
+            aria-current={activeLab === 'strategy' ? 'true' : 'false'}
             className={cn(
-              "flex-1 py-2 text-[10px] md:text-xs font-mono uppercase tracking-widest rounded-xl transition-all",
+              "flex-1 py-2 text-[10px] md:text-xs font-mono uppercase tracking-widest rounded-xl transition-all focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white focus-visible:outline-none",
               activeLab === 'strategy' 
                 ? "bg-white dark:bg-gray-700 shadow-sm text-black dark:text-white" 
-                : "text-gray-500 hover:text-black dark:hover:text-white"
+                : "text-gray-500 dark:text-gray-400 hover:text-black dark:hover:text-white"
             )}
           >
             Strategy
           </button>
           <button
             onClick={() => setActiveLab('windfall')}
+            aria-label="Windfall Catalyst Lab"
+            aria-current={activeLab === 'windfall' ? 'true' : 'false'}
             className={cn(
-              "flex-1 py-2 text-[10px] md:text-xs font-mono uppercase tracking-widest rounded-xl transition-all",
+              "flex-1 py-2 text-[10px] md:text-xs font-mono uppercase tracking-widest rounded-xl transition-all focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white focus-visible:outline-none",
               activeLab === 'windfall' 
                 ? "bg-white dark:bg-gray-700 shadow-sm text-black dark:text-white" 
-                : "text-gray-500 hover:text-black dark:hover:text-white"
+                : "text-gray-500 dark:text-gray-400 hover:text-black dark:hover:text-white"
             )}
           >
             Windfall
@@ -412,18 +418,23 @@ export default function DecisionLab() {
       {/* Simulation Mode Toggle */}
       <div className="bg-gray-50 dark:bg-gray-900 p-6 rounded-3xl border border-gray-100 dark:border-gray-800 flex flex-col md:flex-row items-center justify-between gap-6">
         <div className="flex items-center gap-4">
-          <div className={cn(
-            "w-12 h-6 rounded-full p-1 cursor-pointer transition-colors duration-300",
-            isSimulationMode ? "bg-blue-500" : "bg-gray-300 dark:bg-gray-700"
-          )} onClick={() => setIsSimulationMode(!isSimulationMode)}>
+          <button 
+            type="button"
+            role="switch"
+            aria-checked={isSimulationMode}
+            aria-label="Toggle Simulation Mode"
+            className={cn(
+              "w-12 h-6 rounded-full p-1 cursor-pointer transition-colors duration-300 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none",
+              isSimulationMode ? "bg-blue-500" : "bg-gray-300 dark:bg-gray-700"
+            )} onClick={() => setIsSimulationMode(!isSimulationMode)}>
             <motion.div 
               animate={{ x: isSimulationMode ? 24 : 0 }}
               className="w-4 h-4 bg-white rounded-full shadow-sm"
             />
-          </div>
+          </button>
           <div>
             <h3 className="text-sm font-bold uppercase tracking-widest">Simulation Mode</h3>
-            <p className="text-xs text-gray-500">Visualize the true cost of this purchase</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400">Visualize the true cost of this purchase</p>
           </div>
         </div>
 
@@ -460,7 +471,7 @@ export default function DecisionLab() {
           </div>
 
           <div className="h-[300px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
+            <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
               <AreaChart data={simulationData.chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                 <defs>
                   <linearGradient id="colorBaseline" x1="0" y1="0" x2="0" y2="1">
@@ -705,7 +716,8 @@ export default function DecisionLab() {
 
             <button
               onClick={reset}
-              className="w-full bg-black dark:bg-white text-white dark:text-black p-4 rounded-2xl font-medium hover:opacity-90 transition-opacity"
+              aria-label="Start a new Impulse analysis"
+              className="w-full bg-black dark:bg-white text-white dark:text-black p-4 rounded-2xl font-medium hover:opacity-90 transition-opacity focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white focus-visible:outline-none"
             >
               Start New Analysis
             </button>
@@ -900,7 +912,7 @@ export default function DecisionLab() {
                     </div>
 
                     <div className="h-40 w-full relative z-10">
-                      <ResponsiveContainer width="100%" height="100%">
+                      <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                         <AreaChart data={windfallData.chartData}>
                           <defs>
                             <linearGradient id="colorBaselineWindfall" x1="0" y1="0" x2="0" y2="1">
@@ -1054,7 +1066,7 @@ export default function DecisionLab() {
                   <p className="text-sm text-gray-500">Track how much interest accrues over time with each strategy.</p>
                 </div>
                 <div className="h-[300px] w-full">
-                  <ResponsiveContainer width="100%" height="100%">
+                  <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                     <LineChart data={strategyData.chartData}>
                       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f1f1" />
                       <XAxis 

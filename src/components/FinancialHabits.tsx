@@ -137,13 +137,21 @@ export default function FinancialHabits() {
               Consistency Calendar
             </h3>
             <div className="flex items-center gap-4">
-              <button onClick={prevMonth} className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors">
+              <button 
+                onClick={prevMonth} 
+                aria-label="View previous month"
+                className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white focus-visible:outline-none"
+              >
                 <ChevronLeft className="w-5 h-5" />
               </button>
-              <span className="text-sm font-medium min-w-[120px] text-center">
+              <span className="text-sm font-medium min-w-[120px] text-center" aria-live="polite">
                 {currentMonth.toLocaleString('default', { month: 'long', year: 'numeric' })}
               </span>
-              <button onClick={nextMonth} className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors">
+              <button 
+                onClick={nextMonth} 
+                aria-label="View next month"
+                className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white focus-visible:outline-none"
+              >
                 <ChevronRight className="w-5 h-5" />
               </button>
             </div>
@@ -168,8 +176,10 @@ export default function FinancialHabits() {
                 <button
                   key={day}
                   onClick={() => setSelectedDate(dateStr)}
+                  aria-label={`View details for ${dateStr}. Daily status: ${dailyCount === 3 ? 'Complete' : dailyCount + ' habits done'}.`}
+                  aria-pressed={selectedDate === dateStr}
                   className={cn(
-                    "aspect-square rounded-xl flex flex-col items-center justify-center gap-1 transition-all relative group",
+                    "aspect-square rounded-xl flex flex-col items-center justify-center gap-1 transition-all relative group focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white focus-visible:outline-none",
                     dailyCount === 3 ? "bg-green-500 text-white" :
                     dailyCount === 2 ? "bg-green-400 text-white" :
                     dailyCount === 1 ? "bg-green-200 dark:bg-green-900/40 text-green-700 dark:text-green-300" :
@@ -405,8 +415,10 @@ function HabitToggle({ label, checked, onChange, small }: { label: string, check
   return (
     <button 
       onClick={onChange}
+      role="checkbox"
+      aria-checked={checked}
       className={cn(
-        "flex items-center gap-4 rounded-2xl transition-all text-left group w-full",
+        "flex items-center gap-4 rounded-2xl transition-all text-left group w-full focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white focus-visible:outline-none",
         small 
           ? "p-3 bg-white dark:bg-black border border-gray-100 dark:border-gray-800" 
           : "p-4 bg-gray-50 dark:bg-black/40 hover:bg-gray-100 dark:hover:bg-black/60 border border-gray-100 dark:border-gray-800"
