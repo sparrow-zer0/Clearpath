@@ -62,33 +62,6 @@ export default function Dashboard({ onOpenMenu, onEditDebt }: { onOpenMenu: () =
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="border-b border-border/60">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4 py-5 px-4 md:px-8">
-          <div className="flex items-center gap-2.5 cursor-pointer" onClick={() => window.location.reload()}>
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-              <Flame className="h-4 w-4" aria-hidden="true" />
-            </div>
-            <span className="font-display text-xl text-foreground">Clearpath</span>
-          </div>
-          <nav aria-label="Primary" className="hidden gap-1 md:flex">
-            {["Dashboard", "Debts", "Budget", "Plan"].map((label, i) => (
-              <button
-                key={label}
-                onClick={label === "Dashboard" ? undefined : onOpenMenu}
-                className={`rounded-full px-4 py-1.5 text-sm transition-colors ${
-                  i === 0
-                    ? "bg-secondary text-foreground"
-                    : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </nav>
-          <ThemeToggle />
-        </div>
-      </header>
-
       <main id="main" className="max-w-7xl mx-auto space-y-12 py-10 px-4 md:px-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>

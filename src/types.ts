@@ -70,6 +70,11 @@ export interface Achievement {
   unlockedAt: string; // ISO String
 }
 
+export interface LifetimeStats {
+  lifetimeInterceptSavings: number;
+  monthsSaved: number;
+}
+
 export interface UserProfile {
   uid: string;
   settings: UserSettings;
@@ -86,6 +91,7 @@ export interface UserProfile {
     didntSpend: number;
     trackedExpenses: number;
   };
+  lifetimeStats?: LifetimeStats;
 }
 
 export type DebtCategory = 'credit_card' | 'student_loan' | 'mortgage' | 'auto_loan' | 'personal_loan' | 'medical' | 'other';

@@ -11,12 +11,13 @@ import AboutPrivacy from './components/AboutPrivacy';
 import Menu from './components/Menu';
 import Login from './components/Login';
 import { useTheme } from './components/ThemeContext';
-import { LayoutDashboard, Brain, Settings, CheckCircle2, Calculator } from 'lucide-react';
+import { ThemeToggle } from './components/ThemeToggle';
+import { LayoutDashboard, Brain, Settings, CheckCircle2, Calculator, Flame } from 'lucide-react';
 import { cn } from './lib/utils';
 
 function AppContent() {
   const { user, loading } = useAuth();
-  const { setTheme } = useTheme();
+  const { theme, setTheme } = useTheme();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'dashboard' | 'decision-lab' | 'habits' | 'budget' | 'about'>('dashboard');
   const [debtToEdit, setDebtToEdit] = useState<any>(null);
@@ -50,85 +51,72 @@ function AppContent() {
   }
 
   return (
-    <div className="min-h-screen bg-white dark:bg-black text-black dark:text-white transition-colors duration-300 pb-24">
+    <div className="min-h-screen bg-background text-foreground transition-colors duration-300">
       {user.settings.onboardingCompleted === false && <Onboarding />}
-      {/* Navigation */}
-      <nav className="sticky top-0 z-40 bg-white/80 dark:bg-black/80 backdrop-blur-xl border-b border-gray-100 dark:border-gray-800">
-        <div className="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-6 md:gap-8 overflow-x-auto no-scrollbar py-2">
-            <button 
+      
+      {/* Unified Header */}
+      <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border/60">
+        <div className="max-w-7xl mx-auto px-4 md:px-8 h-18 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-8 lg:gap-12">
+            {/* Logo */}
+            <div 
+              className="flex items-center gap-2.5 cursor-pointer hover:opacity-80 transition-opacity" 
               onClick={() => setActiveTab('dashboard')}
-              aria-label="View Dashboard"
-              aria-current={activeTab === 'dashboard' ? 'page' : undefined}
-              className={cn(
-                "flex items-center gap-2 text-xs md:text-sm font-mono uppercase tracking-widest transition-colors whitespace-nowrap focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white focus-visible:outline-none rounded-sm",
-                activeTab === 'dashboard' ? "text-black dark:text-white font-bold" : "text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
-              )}
             >
-              <LayoutDashboard className="w-4 h-4" />
-              <span className="hidden sm:inline">Dashboard</span>
-            </button>
-            <button 
-              onClick={() => setActiveTab('decision-lab')}
-              aria-label="Open Decision Lab"
-              aria-current={activeTab === 'decision-lab' ? 'page' : undefined}
-              className={cn(
-                "flex items-center gap-2 text-xs md:text-sm font-mono uppercase tracking-widest transition-colors whitespace-nowrap focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white focus-visible:outline-none rounded-sm",
-                activeTab === 'decision-lab' ? "text-black dark:text-white font-bold" : "text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
-              )}
-            >
-              <Brain className="w-4 h-4" />
-              <span className="hidden sm:inline">Decision Lab</span>
-            </button>
-            <button 
-              onClick={() => setActiveTab('habits')}
-              aria-label="View Financial Habits"
-              aria-current={activeTab === 'habits' ? 'page' : undefined}
-              className={cn(
-                "flex items-center gap-2 text-xs md:text-sm font-mono uppercase tracking-widest transition-colors whitespace-nowrap focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white focus-visible:outline-none rounded-sm",
-                activeTab === 'habits' ? "text-black dark:text-white font-bold" : "text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
-              )}
-            >
-              <CheckCircle2 className="w-4 h-4" />
-              <span className="hidden sm:inline">Financial Habits</span>
-            </button>
-            <button 
-              onClick={() => setActiveTab('budget')}
-              aria-label="View Estimated Budget"
-              aria-current={activeTab === 'budget' ? 'page' : undefined}
-              className={cn(
-                "flex items-center gap-2 text-xs md:text-sm font-mono uppercase tracking-widest transition-colors whitespace-nowrap focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white focus-visible:outline-none rounded-sm",
-                activeTab === 'budget' ? "text-black dark:text-white font-bold" : "text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
-              )}
-            >
-              <Calculator className="w-4 h-4" />
-              <span className="hidden sm:inline">Estimated Budget</span>
-            </button>
-            {activeTab === 'about' && (
-              <button 
-                onClick={() => setActiveTab('about')}
-                aria-label="View About and Privacy information"
-                aria-current="page"
-                className={cn(
-                  "flex items-center gap-2 text-xs md:text-sm font-mono uppercase tracking-widest transition-colors whitespace-nowrap focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white focus-visible:outline-none rounded-sm",
-                  "text-black dark:text-white font-bold"
-                )}
-              >
-                <span className="hidden sm:inline">About & Privacy</span>
-              </button>
-            )}
-          </div>
-          <button 
-            onClick={() => setIsMenuOpen(true)}
-            aria-label="Open Settings Menu"
-            className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors flex-shrink-0 focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white focus-visible:outline-none"
-          >
-            <Settings className="w-5 h-5 text-black dark:text-white" />
-          </button>
-        </div>
-      </nav>
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
+                <Flame className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <span className="font-display text-xl font-bold tracking-tight text-foreground hidden sm:block">Clearpath</span>
+            </div>
 
-      <main>
+            {/* Navigation Links */}
+            <nav aria-label="Primary Navigation" className="hidden md:flex items-center gap-1">
+              {[
+                { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+                { id: 'decision-lab', label: 'Decision Lab', icon: Brain },
+                { id: 'habits', label: 'Financial Habits', icon: CheckCircle2 },
+                { id: 'budget', label: 'Estimated Budget', icon: Calculator },
+              ].map((item) => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => setActiveTab(item.id as any)}
+                    className={cn(
+                      "flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium transition-all",
+                      activeTab === item.id 
+                        ? "bg-primary/10 text-primary shadow-sm" 
+                        : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
+                    )}
+                  >
+                    <Icon className="w-4 h-4" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+
+          <div className="flex items-center gap-4">
+            {/* Theme Toggle */}
+            <div className="hidden sm:block">
+              <ThemeToggle />
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button 
+                onClick={() => setIsMenuOpen(true)}
+                aria-label="Open Settings"
+                className="p-2.5 hover:bg-secondary rounded-full transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none border border-transparent hover:border-border/50"
+              >
+                <Settings className="w-5 h-5 text-foreground" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main className="pb-24">
         {activeTab === 'dashboard' ? (
           <Dashboard onOpenMenu={() => setIsMenuOpen(true)} onEditDebt={handleEditDebt} />
         ) : activeTab === 'decision-lab' ? (

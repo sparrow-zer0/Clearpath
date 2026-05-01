@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { auth, db, onAuthStateChanged, signInWithPopup, googleProvider, signOut, doc, getDoc, setDoc, onSnapshot, writeBatch, collection, getDocs } from '../firebase';
-import { UserProfile, UserSettings, DailyHabits, MonthlyHabits, BudgetData, Streak, Achievement } from '../types';
-import { DEFAULT_SETTINGS, DEFAULT_HABITS, DEFAULT_MONTHLY_HABITS, DEFAULT_BUDGET } from '../constants';
+import { UserProfile, UserSettings, DailyHabits, MonthlyHabits, BudgetData, Streak, Achievement, LifetimeStats } from '../types';
+import { DEFAULT_SETTINGS, DEFAULT_HABITS, DEFAULT_MONTHLY_HABITS, DEFAULT_BUDGET, DEFAULT_LIFETIME_STATS } from '../constants';
 import { ACHIEVEMENTS } from '../achievements';
 import { handleFirestoreError, OperationType } from '../lib/firestoreErrors';
 
@@ -15,6 +15,7 @@ interface AuthContextType {
   updateMonthlyHabits: (habits: Partial<MonthlyHabits>) => Promise<void>;
   updateBudget: (budget: Partial<BudgetData>) => Promise<void>;
   unlockAchievement: (achievementId: string) => Promise<void>;
+  updateLifetimeStats: (stats: Partial<LifetimeStats>) => Promise<void>;
   deleteAccount: () => Promise<void>;
   downloadUserData: () => Promise<void>;
 }
@@ -68,6 +69,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               needsUpdate = true;
             }
 
+            // Initialize lifetimeStats if missing
+            if (!userData.lifetimeStats) {
+              userData.lifetimeStats = DEFAULT_LIFETIME_STATS;
+              updatePayload.lifetimeStats = userData.lifetimeStats;
+              needsUpdate = true;
+            }
+
             // Check if we need to reset daily habits
             if (userData.habits.lastChecked !== today) {
               updatePayload.habits = {
@@ -112,7 +120,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 reviewedBudget: 0,
                 didntSpend: 0,
                 trackedExpenses: 0
-              }
+              },
+              lifetimeStats: DEFAULT_LIFETIME_STATS
             };
             await setDoc(userDocRef, newUser);
             setUser({
@@ -373,6 +382,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const updateLifetimeStats = async (newStats: Partial<LifetimeStats>) => {
+    if (!user) return;
+    const updatedStats = { ...(user.lifetimeStats || DEFAULT_LIFETIME_STATS), ...newStats };
+    
+    setUser(prev => prev ? { 
+      ...prev, 
+      lifetimeStats: updatedStats,
+      email: prev.email,
+      displayName: prev.displayName
+    } : null);
+
+    const userDocRef = doc(db, 'users', user.uid);
+    try {
+      await setDoc(userDocRef, { lifetimeStats: updatedStats }, { merge: true });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `users/${user.uid}/lifetimeStats`);
+    }
+  };
+
   const deleteAccount = async () => {
     if (!user) return;
     const uid = user.uid;
@@ -486,7 +514,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, updateSettings, updateHabits, updateMonthlyHabits, updateBudget, unlockAchievement, deleteAccount, downloadUserData }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, updateSettings, updateHabits, updateMonthlyHabits, updateBudget, unlockAchievement, updateLifetimeStats, deleteAccount, downloadUserData }}>
       {children}
     </AuthContext.Provider>
   );

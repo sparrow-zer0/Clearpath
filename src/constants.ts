@@ -134,12 +134,17 @@ export const INITIAL_APP_STATE = {
       currentValue: 0,
       completed: false
     }
-  ]
+  ],
+  lifetimeStats: {
+    lifetimeInterceptSavings: 0,
+    monthsSaved: 0
+  }
 };
 
 // Legacy Support exports
 export const DEFAULT_SETTINGS = INITIAL_APP_STATE.settings;
 export const DEFAULT_BUDGET = INITIAL_APP_STATE.budget;
+export const DEFAULT_LIFETIME_STATS = INITIAL_APP_STATE.lifetimeStats;
 export const DEFAULT_HABITS = {
   lastChecked: new Date().toISOString().split('T')[0],
   didntSpend: false,
