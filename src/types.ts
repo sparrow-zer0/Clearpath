@@ -4,7 +4,8 @@ export interface UserSettings {
   currency: string;
   theme: 'light' | 'dark' | 'system';
   extraPayment: number;
-  payoffMethod: 'snowball' | 'avalanche';
+  payoffMethod: 'snowball' | 'avalanche' | 'hybrid';
+  customPayoffOrder?: string[]; // Array of debt IDs in custom order
   onboardingCompleted?: boolean;
 }
 
@@ -85,6 +86,7 @@ export interface UserProfile {
   streaks?: {
     dailyHabits: Streak;
     budgetReview: Streak;
+    awareness: Streak;
   };
   counters?: {
     reviewedBudget: number;
@@ -111,6 +113,7 @@ export interface Debt {
   remainingTerm?: number;
   isPaidOffInSim?: boolean;
   order: number;
+  totalInterestPaid?: number; // Total interest paid to date (tracked manually or calculated)
   createdAt: string;
 }
 

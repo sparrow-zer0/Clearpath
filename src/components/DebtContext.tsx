@@ -138,9 +138,17 @@ export function DebtProvider({ children }: { children: React.ReactNode }) {
     const debtRef = doc(db, 'users', user.uid, 'debts', id);
     const paymentsRef = collection(db, 'users', user.uid, 'payments');
 
+    // Estimate interest paid in this payment
+    const monthlyApr = (debt.apr || 0) / 100 / 12;
+    const estimatedInterest = debt.currentBalance * monthlyApr;
+    const interestPaid = Math.min(amount, estimatedInterest);
+
     try {
       const batch = writeBatch(db);
-      batch.update(debtRef, { currentBalance: newBalance });
+      batch.update(debtRef, { 
+        currentBalance: newBalance,
+        totalInterestPaid: (debt.totalInterestPaid || 0) + interestPaid
+      });
       
       const paymentRef = doc(paymentsRef);
       batch.set(paymentRef, clean({
@@ -148,6 +156,7 @@ export function DebtProvider({ children }: { children: React.ReactNode }) {
         debtId: id,
         creditorName: debt.creditorName,
         amount: amount,
+        interestPortion: interestPaid,
         date: new Date().toISOString()
       }));
       await batch.commit();

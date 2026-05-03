@@ -52,7 +52,8 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit, onOpenAbout }
     minimumPayment: '',
     creditLimit: '',
     loanTermMonths: '',
-    originalLoanAmount: ''
+    originalLoanAmount: '',
+    totalInterestPaid: ''
   });
 
   const [newMilestone, setNewMilestone] = useState({
@@ -99,6 +100,7 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit, onOpenAbout }
       creditLimit: newDebt.category === 'credit_card' && newDebt.creditLimit ? parseFloat(newDebt.creditLimit) : undefined,
       loanTermMonths: newDebt.category !== 'credit_card' && newDebt.loanTermMonths ? parseInt(newDebt.loanTermMonths) : undefined,
       originalLoanAmount: newDebt.category !== 'credit_card' && newDebt.originalLoanAmount ? parseFloat(newDebt.originalLoanAmount) : undefined,
+      totalInterestPaid: newDebt.totalInterestPaid ? parseFloat(newDebt.totalInterestPaid) : undefined,
     };
 
     if (editingDebtId) {
@@ -110,22 +112,24 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit, onOpenAbout }
         order: debts.length,
       });
     }
-    setNewDebt({ creditorName: '', category: 'credit_card', startingBalance: '', currentBalance: '', apr: '', minimumPayment: '', creditLimit: '', loanTermMonths: '', originalLoanAmount: '' });
+    setNewDebt({ creditorName: '', category: 'credit_card', startingBalance: '', currentBalance: '', apr: '', minimumPayment: '', creditLimit: '', loanTermMonths: '', originalLoanAmount: '', totalInterestPaid: '' });
   };
 
   const startEditingDebt = (debt: any) => {
+    if (!debt || !debt.id) return; // Don't try to edit if it's an empty object (Add New case)
     setEditingDebtId(debt.id);
     setFormError(null);
     setNewDebt({
-      creditorName: debt.creditorName,
-      category: (debt.category || 'other') as DebtCategory,
-      startingBalance: debt.startingBalance.toString(),
-      currentBalance: debt.currentBalance.toString(),
-      apr: debt.apr.toString(),
-      minimumPayment: debt.minimumPayment.toString(),
+      creditorName: debt.creditorName || '',
+      category: (debt.category || 'credit_card') as DebtCategory,
+      startingBalance: debt.startingBalance?.toString() || '',
+      currentBalance: debt.currentBalance?.toString() || '',
+      apr: debt.apr?.toString() || '',
+      minimumPayment: debt.minimumPayment?.toString() || '',
       creditLimit: debt.creditLimit?.toString() || '',
       loanTermMonths: debt.loanTermMonths?.toString() || '',
-      originalLoanAmount: debt.originalLoanAmount?.toString() || ''
+      originalLoanAmount: debt.originalLoanAmount?.toString() || '',
+      totalInterestPaid: debt.totalInterestPaid?.toString() || ''
     });
     // Scroll to form
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -134,7 +138,7 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit, onOpenAbout }
   const cancelEditingDebt = () => {
     setEditingDebtId(null);
     setFormError(null);
-    setNewDebt({ creditorName: '', category: 'credit_card', startingBalance: '', currentBalance: '', apr: '', minimumPayment: '', creditLimit: '', loanTermMonths: '', originalLoanAmount: '' });
+    setNewDebt({ creditorName: '', category: 'credit_card', startingBalance: '', currentBalance: '', apr: '', minimumPayment: '', creditLimit: '', loanTermMonths: '', originalLoanAmount: '', totalInterestPaid: '' });
   };
 
   const handleMilestoneSubmit = async (e: React.FormEvent) => {
@@ -386,6 +390,18 @@ export default function Menu({ isOpen, onClose, initialDebtToEdit, onOpenAbout }
                         </div>
                       </>
                     )}
+                    <div className="space-y-2">
+                      <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">Total Interest Paid (Optional)</label>
+                      <input 
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={newDebt.totalInterestPaid}
+                        onChange={e => setNewDebt({ ...newDebt, totalInterestPaid: e.target.value })}
+                        className="w-full bg-white dark:bg-black border border-gray-200 dark:border-gray-800 p-3 rounded-xl focus:outline-none focus:border-black dark:focus:border-white"
+                        placeholder="Historical interest paid"
+                      />
+                    </div>
                     <div className="flex items-end">
                       <button 
                         type="submit"

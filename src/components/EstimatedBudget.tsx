@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { DollarSign, ShieldCheck, Zap, Heart, Info, AlertTriangle, CheckCircle2, TrendingUp, HelpCircle, Calculator, ChevronUp, ChevronDown, RotateCcw, Loader2, BarChart3, Download, Plus, Trash2 } from 'lucide-react';
+import { DollarSign, ShieldCheck, Zap, Heart, Info, AlertTriangle, CheckCircle2, TrendingUp, HelpCircle, Calculator, ChevronUp, ChevronDown, RotateCcw, Loader2, BarChart3, Download, Plus, Trash2, Settings } from 'lucide-react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend, BarChart, Bar, XAxis, YAxis, CartesianGrid } from 'recharts';
 import { useAuth } from './AuthContext';
 import { useDebt } from './DebtContext';
@@ -188,10 +188,16 @@ export default function EstimatedBudget() {
   const totalExpenses = useMemo(() => totalEssentials + totalLifestyle, [totalEssentials, totalLifestyle]);
   const payoffPower = useMemo(() => budget.monthlyIncome - totalExpenses, [budget.monthlyIncome, totalExpenses]);
 
+  const [isModalOpen, setIsModalOpen] = useState(false);
+
   // 50/30/20 Rule Calculations
   const needsFor503020 = totalEssentials;
   const wantsFor503020 = useMemo(() => budget.food + budget.subscriptions + budget.fun + totalCustomCategories, [budget, totalCustomCategories]);
   const savingsFor503020 = useMemo(() => budget.emergencyFund + budget.buffer + totalSavingsAllocations + Math.max(0, payoffPower), [budget, totalSavingsAllocations, payoffPower]);
+
+  const needsPercent = budget.monthlyIncome > 0 ? Math.round((needsFor503020 / budget.monthlyIncome) * 100) : 0;
+  const wantsPercent = budget.monthlyIncome > 0 ? Math.round((wantsFor503020 / budget.monthlyIncome) * 100) : 0;
+  const savingsPercent = budget.monthlyIncome > 0 ? Math.round((savingsFor503020 / budget.monthlyIncome) * 100) : 0;
 
   const chartData = useMemo(() => [
     { 
@@ -274,594 +280,403 @@ export default function EstimatedBudget() {
   };
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-12 space-y-12 pb-32">
-      <section className="space-y-4 text-center md:text-left">
-        <h1 className="text-4xl font-sans font-medium tracking-tight text-black dark:text-white">Estimated Budget</h1>
-        <div className="flex items-start gap-3 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-2xl border border-blue-100 dark:border-blue-800">
-          <Info className="w-5 h-5 text-blue-500 shrink-0 mt-0.5" />
-          <p className="text-sm text-blue-700 dark:text-blue-300 italic">
-            These amounts are meant to be averages and estimates, not exact amounts. Use them to map out your strategic "Debt Payoff Power."
+    <div className="max-w-6xl mx-auto px-4 md:px-8 py-10 md:py-16 space-y-16 pb-32">
+      {/* Header & Catalyst Action */}
+      <header className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 border-b border-border pb-10">
+        <div className="space-y-2">
+          <h1 className="text-4xl md:text-5xl font-display font-medium text-foreground tracking-tight">Clearpath Sanctuary</h1>
+          <p className="text-muted-foreground max-w-xl text-pretty leading-relaxed">
+            Your budget isn't a restriction—it's your strategy for absolute freedom. Refine your allocations to accelerate your payoff velocity.
           </p>
         </div>
+        <button 
+          onClick={() => setIsModalOpen(true)}
+          className="group flex items-center gap-3 bg-primary text-primary-foreground px-8 py-4 rounded-full font-bold text-sm shadow-xl shadow-primary/20 hover:scale-105 active:scale-95 transition-all focus-ring"
+        >
+          <Settings className="w-4 h-4" />
+          Manage Budget Inputs
+        </button>
+      </header>
+
+      {/* 50/30/20 Pillar Dashboard */}
+      <section className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="bg-card border border-border rounded-[2.5rem] p-10 space-y-6 shadow-sm hover:shadow-md transition-all relative overflow-hidden group">
+          <div className="absolute top-0 right-0 p-6 opacity-5 group-hover:opacity-10 transition-opacity">
+            <ShieldCheck className="w-24 h-24 rotate-12" />
+          </div>
+          <div className="space-y-1 relative z-10">
+            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest italic">Pillar One</p>
+            <h3 className="text-xl font-display font-medium text-foreground">Essentials (50%)</h3>
+          </div>
+          <div className="space-y-2 relative z-10">
+            <p className="text-5xl font-display font-bold text-foreground tabular-nums tracking-tighter">
+              {needsPercent}<span className="text-2xl text-primary">%</span>
+            </p>
+            <p className="text-xs font-medium text-muted-foreground">Target allocation for core survival.</p>
+          </div>
+          <div className="h-1.5 w-full bg-secondary rounded-full overflow-hidden relative z-10">
+            <motion.div 
+              initial={{ width: 0 }}
+              animate={{ width: `${Math.min(100, needsPercent)}%` }}
+              className="h-full bg-primary rounded-full shadow-[0_0_8px_rgba(var(--primary),0.3)]"
+            />
+          </div>
+        </div>
+
+        <div className="bg-card border border-border rounded-[2.5rem] p-10 space-y-6 shadow-sm hover:shadow-md transition-all relative overflow-hidden group">
+          <div className="absolute top-0 right-0 p-6 opacity-5 group-hover:opacity-10 transition-opacity">
+            <Heart className="w-24 h-24 rotate-12" />
+          </div>
+          <div className="space-y-1 relative z-10">
+            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest italic">Pillar Two</p>
+            <h3 className="text-xl font-display font-medium text-foreground">Lifestyle (30%)</h3>
+          </div>
+          <div className="space-y-2 relative z-10">
+            <p className="text-5xl font-display font-bold text-foreground tabular-nums tracking-tighter">
+              {wantsPercent}<span className="text-2xl text-primary">%</span>
+            </p>
+            <p className="text-xs font-medium text-muted-foreground">Guilt-free joy and cultural fuel.</p>
+          </div>
+          <div className="h-1.5 w-full bg-secondary rounded-full overflow-hidden relative z-10">
+            <motion.div 
+              initial={{ width: 0 }}
+              animate={{ width: `${Math.min(100, wantsPercent)}%` }}
+              className="h-full bg-primary rounded-full shadow-[0_0_8px_rgba(var(--primary),0.3)]"
+            />
+          </div>
+        </div>
+
+        <div className="bg-card border border-border rounded-[2.5rem] p-10 space-y-6 shadow-sm hover:shadow-md transition-all relative overflow-hidden group">
+          <div className="absolute top-0 right-0 p-6 opacity-5 group-hover:opacity-10 transition-opacity">
+            <TrendingUp className="w-24 h-24 rotate-12" />
+          </div>
+          <div className="space-y-1 relative z-10">
+            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest italic">Pillar Three</p>
+            <h3 className="text-xl font-display font-medium text-foreground">Savings (20%)</h3>
+          </div>
+          <div className="space-y-2 relative z-10">
+            <p className="text-5xl font-display font-bold text-foreground tabular-nums tracking-tighter">
+              {savingsPercent}<span className="text-2xl text-primary">%</span>
+            </p>
+            <p className="text-xs font-medium text-muted-foreground">The velocity of your future freedom.</p>
+          </div>
+          <div className="h-1.5 w-full bg-secondary rounded-full overflow-hidden relative z-10">
+            <motion.div 
+              initial={{ width: 0 }}
+              animate={{ width: `${Math.min(100, savingsPercent)}%` }}
+              className="h-full bg-primary rounded-full shadow-[0_0_8px_rgba(var(--primary),0.3)]"
+            />
+          </div>
+        </div>
       </section>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-        {/* Group 1: Essentials */}
-        <section className="space-y-6">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-black dark:bg-white rounded-lg">
-              <ShieldCheck className="w-5 h-5 text-white dark:text-black" />
+      {/* Net Flow Hero */}
+      <section className="bg-card border border-primary/30 rounded-[3rem] p-12 shadow-xl shadow-primary/5 relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-1/3 h-full bg-primary/5 -skew-x-12 translate-x-12" />
+        
+        <div className="relative z-10 grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
+          <div className="space-y-8">
+            <div className="space-y-2">
+              <h2 className="text-3xl font-display font-bold tracking-tight text-foreground">Monthly Net Flow</h2>
+              <p className="text-sm text-muted-foreground">A snapshot of your current operating efficiency.</p>
             </div>
-            <h2 className="text-xl font-medium">The "Essentials"</h2>
-          </div>
-          <p className="text-sm text-gray-500 font-mono uppercase tracking-widest">Non-Negotiables</p>
-          
-          <div className="space-y-4">
-            <BudgetInput 
-              label="Monthly Income" 
-              value={budget.monthlyIncome} 
-              onChange={(v) => handleInputChange('monthlyIncome', v)} 
-              icon={DollarSign}
-              highlight
-              tooltip="Your total take-home pay after taxes."
-            />
-            <BudgetInput 
-              label="Housing" 
-              value={budget.housing} 
-              onChange={(v) => handleInputChange('housing', v)} 
-              tooltip="Rent or Mortgage payment."
-              status={getFieldStatus(budget.housing, 0.35)}
-            />
-            <BudgetInput 
-              label="Utilities" 
-              value={budget.utilities} 
-              onChange={(v) => handleInputChange('utilities', v)} 
-              tooltip="Water, Energy, Trash, etc."
-              status={getFieldStatus(budget.utilities, 0.1)}
-            />
-            <BudgetInput 
-              label="Insurance" 
-              value={budget.insurance} 
-              onChange={(v) => handleInputChange('insurance', v)} 
-              tooltip="Health, Auto, Life, etc."
-              status={getFieldStatus(budget.insurance, 0.15)}
-            />
-            <BudgetInput 
-              label="Transportation" 
-              value={budget.transportation} 
-              onChange={(v) => handleInputChange('transportation', v)} 
-              tooltip="Fuel, tolls, or public transit."
-              status={getFieldStatus(budget.transportation, 0.15)}
-            />
-            <BudgetInput 
-              label="Minimums" 
-              value={budget.minimums} 
-              onChange={(v) => handleInputChange('minimums', v)} 
-              tooltip="Automatically synced from your Creditors list."
-              status={getFieldStatus(budget.minimums, 0.2)}
-              readOnly
-            />
-          </div>
-        </section>
-
-        {/* Group 2: Lifestyle & Buffer */}
-        <section className="space-y-6">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-gray-100 dark:bg-gray-800 rounded-lg">
-              <Zap className="w-5 h-5 text-black dark:text-white" />
-            </div>
-            <h2 className="text-xl font-medium">Lifestyle & Buffer</h2>
-          </div>
-          <p className="text-sm text-gray-500 font-mono uppercase tracking-widest">The Strategy Zone</p>
-
-          <div className="space-y-4">
-            <BudgetInput 
-              label="Food" 
-              value={budget.food} 
-              onChange={(v) => handleInputChange('food', v)} 
-              tooltip="Groceries & Dining out."
-              status={getFieldStatus(budget.food, 0.15)}
-            />
-            <BudgetInput 
-              label="Subscriptions" 
-              value={budget.subscriptions} 
-              onChange={(v) => handleInputChange('subscriptions', v)} 
-              tooltip="Streaming, apps, and memberships."
-              status={getFieldStatus(budget.subscriptions, 0.05)}
-            />
-            <BudgetInput 
-              label="Mental Health/Fun" 
-              value={budget.fun} 
-              onChange={(v) => handleInputChange('fun', v)} 
-              tooltip="Self-Care and guilt-free allocation."
-              status={getFieldStatus(budget.fun, 0.1)}
-            />
-            <BudgetInput 
-              label="Emergency Fund" 
-              value={budget.emergencyFund} 
-              onChange={(v) => handleInputChange('emergencyFund', v)} 
-              tooltip="Safety Net contribution ($50–$100 recommended)."
-              status={budget.emergencyFund > 0 ? 'green' : 'default'}
-            />
-            <BudgetInput 
-              label="The Buffer" 
-              value={budget.buffer} 
-              onChange={(v) => handleInputChange('buffer', v)} 
-              tooltip="A 5% 'Oops' fund for unexpected small costs."
-              status={getFieldStatus(budget.buffer, 0.05)}
-            />
-
-            {/* Savings Goals */}
-            {savingsMilestones.length > 0 && (
-              <div className="pt-4 space-y-4">
-                <p className="text-xs font-mono text-gray-500 uppercase tracking-widest flex items-center gap-2">
-                  <TrendingUp className="w-3 h-3" />
-                  Savings Goals Allocations
+            
+            <div className="grid grid-cols-2 gap-x-12 gap-y-8">
+              <div className="space-y-1">
+                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest underline decoration-primary/30 underline-offset-4">Total Income</p>
+                <p className="text-3xl font-display font-bold text-foreground tabular-nums tracking-tight">
+                  {formatCurrency(budget.monthlyIncome)}
                 </p>
-                {savingsMilestones.map(m => (
-                  <BudgetInput 
-                    key={m.id}
-                    label={m.title}
-                    value={m.monthlyAllocation || 0}
-                    onChange={(v) => updateMilestone(m.id, { monthlyAllocation: parseFloat(v) || 0 })}
-                    tooltip={`Monthly contribution towards your "${m.title}" goal.`}
-                    status="green"
-                  />
-                ))}
               </div>
-            )}
-
-            {/* Custom Categories */}
-            {budget.customCategories?.map((cat) => (
-              <CustomBudgetInput 
-                key={cat.id}
-                id={cat.id}
-                name={cat.name}
-                amount={cat.amount}
-                onNameChange={(v) => handleCustomCategoryChange(cat.id, 'name', v)}
-                onAmountChange={(v) => handleCustomCategoryChange(cat.id, 'amount', v)}
-                onRemove={() => handleRemoveCustomCategory(cat.id)}
-                status={getFieldStatus(cat.amount, 0.1)}
-              />
-            ))}
-
-            <button
-              onClick={handleAddCustomCategory}
-              className="w-full py-4 border-2 border-dashed border-gray-200 dark:border-gray-800 rounded-2xl text-gray-400 hover:text-black dark:hover:text-white hover:border-black dark:hover:border-white transition-all flex items-center justify-center gap-2 font-medium"
-            >
-              <Plus className="w-4 h-4" />
-              Add Custom Category
-            </button>
-          </div>
-        </section>
-      </div>
-
-      {/* 50/30/20 Analysis Section */}
-      <section>
-        <BudgetRule503020 
-          income={budget.monthlyIncome}
-          needs={needsFor503020}
-          wants={wantsFor503020}
-          savings={savingsFor503020}
-        />
-      </section>
-
-      {/* Payoff Strategy Calculator - Own Row */}
-      <section className="space-y-6">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-purple-100 dark:bg-purple-900/20 rounded-lg">
-            <Calculator className="w-5 h-5 text-purple-600 dark:text-purple-400" />
-          </div>
-          <h2 className="text-xl font-medium">Payoff Strategy Lab</h2>
-        </div>
-        <PayoffCalculator payoffPower={Math.max(0, payoffPower)} debts={debts} />
-      </section>
-
-      {/* Strategy Comparison Section */}
-      <section>
-        <StrategyComparison 
-          debts={debts} 
-          milestones={milestones} 
-          extraPayment={user?.settings.extraPayment || 0} 
-        />
-      </section>
-
-      {/* Dynamic Summary Card */}
-      <section className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 p-8 rounded-3xl shadow-xl space-y-8">
-        <div className="flex flex-col md:flex-row justify-between items-center gap-6">
-          <div className="space-y-2 text-center md:text-left">
-            <div className="flex items-center justify-center md:justify-start gap-2">
-              <h3 className="text-2xl font-medium">System Status</h3>
-              <div className="relative group/status-tooltip">
-                <HelpCircle className="w-5 h-5 text-gray-400 cursor-help" />
-                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-3 w-72 p-4 bg-black text-white text-xs rounded-2xl pointer-events-none opacity-0 group-hover/status-tooltip:opacity-100 transition-opacity z-50 shadow-2xl border border-white/10">
-                  <div className="space-y-3">
-                    <div className="space-y-1">
-                      <p className="font-bold text-red-400">Essentials exceed income</p>
-                      <p className="text-gray-400 leading-relaxed">Your non-negotiable bills are higher than your income. This is a critical state that requires immediate attention to avoid debt accumulation.</p>
-                    </div>
-                    <div className="space-y-1 pt-2 border-t border-white/10">
-                      <p className="font-bold text-yellow-400">Survival mode</p>
-                      <p className="text-gray-400 leading-relaxed">Your income covers your essentials, but there's little to no room for lifestyle spending or debt payoff.</p>
-                    </div>
-                    <div className="space-y-1 pt-2 border-t border-white/10">
-                      <p className="font-bold text-green-400">System Optimal</p>
-                      <p className="text-gray-400 leading-relaxed">Your income covers all expenses with a surplus. This surplus is your "Debt Payoff Power" to accelerate debt freedom.</p>
-                    </div>
-                  </div>
-                  <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-8 border-transparent border-t-black" />
-                </div>
+              <div className="space-y-1">
+                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest underline decoration-destructive/30 underline-offset-4">Total Expenses</p>
+                <p className="text-3xl font-display font-bold text-foreground tabular-nums tracking-tight">
+                  {formatCurrency(totalExpenses)}
+                </p>
               </div>
             </div>
+
             <div className={cn(
-              "flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium transition-colors",
-              status.color === 'red' ? "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300" :
-              status.color === 'yellow' ? "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-300" :
-              status.color === 'green' ? "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300" :
-              "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300"
+              "p-6 rounded-[2rem] border flex items-center justify-between transition-all",
+              payoffPower > 0 
+                ? "bg-primary/10 border-primary/20" 
+                : "bg-destructive/10 border-destructive/20"
             )}>
-              <status.icon className="w-4 h-4" />
-              {status.text}
-            </div>
-          </div>
-
-          <div className="w-full md:w-64 space-y-2">
-            <div className="flex justify-between text-xs font-mono text-gray-400 uppercase">
-              <span>Risk</span>
-              <span>Optimal</span>
-            </div>
-            <div className="h-4 bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden flex">
-              <motion.div 
-                initial={false}
-                animate={{ 
-                  width: budget.monthlyIncome > 0 ? `${Math.min((totalExpenses / budget.monthlyIncome) * 100, 100)}%` : '0%' 
-                }}
-                className={cn(
-                  "h-full transition-colors duration-500",
-                  status.color === 'red' ? "bg-red-500" :
-                  status.color === 'yellow' ? "bg-yellow-500" :
-                  "bg-green-500"
-                )}
-              />
-            </div>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 pt-8 border-t border-gray-100 dark:border-gray-800">
-          <div className="space-y-6">
-            <div className="grid grid-cols-1 gap-4">
               <div className="space-y-1">
-                <p className="text-xs font-mono text-gray-400 uppercase">Total Essentials</p>
-                <p className="text-2xl font-medium">{formatCurrency(totalEssentials)}</p>
+                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Surplus Power</p>
+                <p className={cn("text-4xl font-display font-bold tabular-nums", payoffPower > 0 ? "text-primary" : "text-destructive")}>
+                  {formatCurrency(Math.max(0, payoffPower))}
+                </p>
               </div>
-              <div className="space-y-1">
-                <p className="text-xs font-mono text-gray-400 uppercase">Total Lifestyle</p>
-                <p className="text-2xl font-medium">{formatCurrency(totalLifestyle - totalSavingsAllocations)}</p>
-              </div>
-              <div className="space-y-1 text-emerald-600 dark:text-emerald-400">
-                <p className="text-xs font-mono opacity-60 uppercase">Savings Allocations</p>
-                <p className="text-2xl font-medium">{formatCurrency(totalSavingsAllocations)}</p>
-              </div>
-              <div className="space-y-1">
-                <p className="text-xs font-mono text-gray-400 uppercase">Total Expenses</p>
-                <p className="text-2xl font-medium">{formatCurrency(totalExpenses)}</p>
-              </div>
-
-              <div className="pt-4 mt-4 border-t border-gray-100 dark:border-gray-800 space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Zap className="w-4 h-4 text-purple-500" />
-                    <p className="text-sm font-medium">Debt Payoff Boost</p>
-                    <div className="group relative">
-                      <HelpCircle className="w-3 h-3 text-gray-400 cursor-help" />
-                      <div className="absolute bottom-full left-0 mb-2 w-64 p-3 bg-black text-white text-[10px] rounded-xl opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50">
-                        This is your "Extra Payment" set in your strategy. Any surplus you find in your budget can be directed here to speed up your debt payoff!
-                      </div>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-xs font-mono text-gray-400">Available Surplus: {formatCurrency(Math.max(0, payoffPower))}</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-4">
-                  <input 
-                    type="range"
-                    min="0"
-                    max={Math.max(2000, (user?.settings.extraPayment || 0) + (payoffPower > 0 ? payoffPower : 500))}
-                    step="10"
-                    value={user?.settings.extraPayment || 0}
-                    onChange={(e) => updateSettings({ extraPayment: parseFloat(e.target.value) || 0 })}
-                    className="flex-1 accent-purple-500 h-1.5 bg-gray-100 dark:bg-gray-800 rounded-full appearance-none cursor-pointer"
-                  />
-                  <div className="flex items-center gap-1 min-w-[100px] justify-end">
-                    <span className="text-xs font-mono text-gray-400">$</span>
-                    <input 
-                      type="number"
-                      value={user?.settings.extraPayment || 0}
-                      onChange={(e) => updateSettings({ extraPayment: parseFloat(e.target.value) || 0 })}
-                      className="w-16 bg-transparent text-sm font-medium border-b border-gray-200 focus:border-purple-500 outline-none p-1 text-right"
-                    />
-                  </div>
-                </div>
+              <div className={cn("h-16 w-16 rounded-2xl flex items-center justify-center shrink-0", payoffPower > 0 ? "bg-primary text-primary-foreground shadow-lg" : "bg-destructive text-white shadow-lg")}>
+                {payoffPower > 0 ? <Zap className="w-8 h-8" /> : <AlertTriangle className="w-8 h-8" />}
               </div>
             </div>
           </div>
 
-          <div className="h-64 w-full">
-            {totalExpenses > 0 ? (
-              <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
-                <PieChart key={isDark ? 'dark' : 'light'}>
+          <div className="h-[300px] w-full bg-secondary/30 rounded-[2.5rem] p-10 flex items-center justify-center border border-border/50 relative">
+             <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
                   <Pie
                     data={chartData}
                     cx="50%"
                     cy="50%"
-                    innerRadius={60}
-                    outerRadius={80}
-                    paddingAngle={5}
+                    innerRadius={70}
+                    outerRadius={100}
+                    paddingAngle={8}
                     dataKey="value"
                   >
                     {chartData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.color} />
+                      <Cell key={`cell-${index}`} fill={entry.color} stroke="none" />
                     ))}
                   </Pie>
                   <Tooltip 
-                    formatter={(value: number) => formatCurrency(value)}
-                    contentStyle={{ 
-                      backgroundColor: isDark ? '#1f2937' : '#ffffff', 
-                      color: isDark ? '#ffffff' : '#000000',
-                      borderRadius: '12px', 
-                      border: 'none', 
-                      boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)' 
-                    }}
-                    itemStyle={{
-                      color: isDark ? '#ffffff' : '#000000'
+                    content={({ active, payload }) => {
+                      if (active && payload && payload.length) {
+                        return (
+                          <div className="bg-background border border-border p-3 rounded-xl shadow-xl text-[10px] font-bold uppercase tracking-widest tabular-nums">
+                            <p className="text-foreground">{payload[0].name}: {formatCurrency(payload[0].value as number)}</p>
+                          </div>
+                        );
+                      }
+                      return null;
                     }}
                   />
-                  <Legend verticalAlign="bottom" height={36}/>
                 </PieChart>
-              </ResponsiveContainer>
-            ) : (
-              <div className="h-full flex items-center justify-center text-gray-400 italic text-sm">
-                Enter expenses to see breakdown
-              </div>
-            )}
+             </ResponsiveContainer>
+             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Efficiency</p>
+                <p className="text-2xl font-display font-bold text-foreground">
+                  {budget.monthlyIncome > 0 ? Math.round((totalExpenses / budget.monthlyIncome) * 100) : 0}%
+                </p>
+             </div>
           </div>
         </div>
       </section>
 
-      {/* Category Deep Dive Section */}
-      <section className="space-y-8">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-gray-100 dark:bg-gray-800 rounded-lg">
-            <TrendingUp className="w-5 h-5 text-black dark:text-white" />
-          </div>
-          <h2 className="text-xl font-medium">Category Deep Dive</h2>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-          {/* Essentials Breakdown */}
-          <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 p-6 rounded-3xl space-y-6">
-            <div className="flex justify-between items-end">
-              <div className="space-y-1">
-                <p className="text-xs font-mono text-gray-400 uppercase">Essentials Breakdown</p>
-                <p className="text-xl font-medium">{formatCurrency(totalEssentials)}</p>
-              </div>
-              <p className="text-sm font-mono text-gray-400">
-                {totalExpenses > 0 ? Math.round((totalEssentials / totalExpenses) * 100) : 0}% of Total
-              </p>
-            </div>
-            
-            <div className="h-2 bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden">
-              <motion.div 
-                initial={{ width: 0 }}
-                animate={{ width: totalExpenses > 0 ? `${(totalEssentials / totalExpenses) * 100}%` : 0 }}
-                className="h-full bg-slate-800 dark:bg-slate-300"
-              />
-            </div>
-
-            <div className="space-y-4 pt-2">
-              {[
-                { label: 'Housing', value: budget.housing },
-                { label: 'Utilities', value: budget.utilities },
-                { label: 'Insurance', value: budget.insurance },
-                { label: 'Transportation', value: budget.transportation },
-                { label: 'Minimums', value: budget.minimums },
-              ].map((item) => (
-                <div key={item.label} className="space-y-1.5">
-                  <div className="flex justify-between text-xs">
-                    <span className="text-gray-500">{item.label}</span>
-                    <span className="font-medium">{totalEssentials > 0 ? Math.round((item.value / totalEssentials) * 100) : 0}%</span>
-                  </div>
-                  <div className="h-1 bg-gray-50 dark:bg-gray-800 rounded-full overflow-hidden">
-                    <motion.div 
-                      initial={{ width: 0 }}
-                      animate={{ width: totalEssentials > 0 ? `${(item.value / totalEssentials) * 100}%` : 0 }}
-                      className="h-full bg-gray-300 dark:bg-gray-600"
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Lifestyle Breakdown */}
-          <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 p-6 rounded-3xl space-y-6">
-            <div className="flex justify-between items-end">
-              <div className="space-y-1">
-                <p className="text-xs font-mono text-gray-400 uppercase">Lifestyle Breakdown</p>
-                <p className="text-xl font-medium">{formatCurrency(totalLifestyle)}</p>
-              </div>
-              <p className="text-sm font-mono text-gray-400">
-                {totalExpenses > 0 ? Math.round((totalLifestyle / totalExpenses) * 100) : 0}% of Total
-              </p>
-            </div>
-
-            <div className="h-2 bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden">
-              <motion.div 
-                initial={{ width: 0 }}
-                animate={{ width: totalExpenses > 0 ? `${(totalLifestyle / totalExpenses) * 100}%` : 0 }}
-                className="h-full bg-blue-500 dark:bg-blue-400"
-              />
-            </div>
-
-            <div className="space-y-4 pt-2">
-              {[
-                { label: 'Food', value: budget.food },
-                { label: 'Subscriptions', value: budget.subscriptions },
-                { label: 'Mental Health/Fun', value: budget.fun },
-                { label: 'Emergency Fund', value: budget.emergencyFund },
-                { label: 'The Buffer', value: budget.buffer },
-              ].map((item) => (
-                <div key={item.label} className="space-y-1.5">
-                  <div className="flex justify-between text-xs">
-                    <span className="text-gray-500">{item.label}</span>
-                    <span className="font-medium">{totalLifestyle > 0 ? Math.round((item.value / totalLifestyle) * 100) : 0}%</span>
-                  </div>
-                  <div className="h-1 bg-gray-50 dark:bg-gray-800 rounded-full overflow-hidden">
-                    <motion.div 
-                      initial={{ width: 0 }}
-                      animate={{ width: totalLifestyle > 0 ? `${(item.value / totalLifestyle) * 100}%` : 0 }}
-                      className="h-full bg-gray-300 dark:bg-gray-600"
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Spending Trends Section */}
-      <section className="space-y-8">
-        <div className="flex items-center gap-3">
-          <div className="p-2 bg-gray-100 dark:bg-gray-800 rounded-lg">
-            <BarChart3 className="w-5 h-5 text-black dark:text-white" />
-          </div>
-          <h2 className="text-xl font-medium">Spending Trends</h2>
-        </div>
-
-        <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 p-8 rounded-3xl shadow-sm space-y-6">
+      {/* Analysis Section Grid */}
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-10">
+        {/* Spending Trends Card */}
+        <div className="bg-card border border-border rounded-[2.5rem] p-10 space-y-10 shadow-card">
           <div className="flex justify-between items-center">
             <div className="space-y-1">
-              <p className="text-xs font-mono text-gray-400 uppercase">Last 6 Months</p>
-              <p className="text-sm text-gray-500">Tracking your estimated allocations for key lifestyle categories.</p>
+              <h3 className="text-xl font-display font-medium text-foreground tracking-tight">Spending Trends</h3>
+              <p className="text-xs text-muted-foreground uppercase font-bold tracking-widest">Historic Flux</p>
             </div>
-            <button
-              onClick={downloadCSV}
-              disabled={history.length === 0}
-              className="flex items-center gap-2 px-4 py-2 bg-gray-50 dark:bg-gray-800 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-400 rounded-xl transition-colors text-xs font-mono uppercase tracking-widest font-bold disabled:opacity-50 disabled:cursor-not-allowed border border-gray-100 dark:border-gray-800"
-            >
-              <Download className="w-3.5 h-3.5" />
-              Download Data
+            <button 
+                onClick={downloadCSV}
+                className="p-3 bg-secondary rounded-2xl text-foreground hover:bg-secondary/80 transition-all shadow-sm"
+              >
+              <Download className="w-5 h-5" />
             </button>
           </div>
 
-          <div className="h-80 w-full">
-            <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
-              <BarChart data={history} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke={isDark ? '#374151' : '#f3f4f6'} vertical={false} />
+          <div className="h-[300px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={history}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
                 <XAxis 
                   dataKey="month" 
                   axisLine={false} 
                   tickLine={false} 
-                  tick={{ fill: isDark ? '#9ca3af' : '#6b7280', fontSize: 12 }}
+                  tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 10, fontWeight: 700 }}
                   dy={10}
                 />
-                <YAxis 
-                  axisLine={false} 
-                  tickLine={false} 
-                  tick={{ fill: isDark ? '#9ca3af' : '#6b7280', fontSize: 12 }}
-                  tickFormatter={(value) => `$${value}`}
-                />
+                <YAxis hide />
                 <Tooltip 
-                  cursor={{ fill: isDark ? '#1f2937' : '#f9fafb' }}
+                  cursor={{ fill: 'hsl(var(--secondary))', opacity: 0.4 }}
                   contentStyle={{ 
-                    backgroundColor: isDark ? '#111827' : '#ffffff',
-                    border: 'none',
-                    borderRadius: '12px',
-                    boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)',
-                    color: isDark ? '#ffffff' : '#000000'
+                    backgroundColor: 'hsl(var(--background))',
+                    border: '1px solid hsl(var(--border))',
+                    borderRadius: '16px',
+                    boxShadow: 'var(--shadow-float)',
                   }}
-                  itemStyle={{ fontSize: '12px', fontWeight: '500' }}
                 />
-                <Legend 
-                  verticalAlign="top" 
-                  align="right" 
-                  iconType="circle"
-                  wrapperStyle={{ paddingBottom: '20px', fontSize: '12px' }}
-                />
-                <Bar dataKey="Food" fill="#3b82f6" radius={[4, 4, 0, 0]} barSize={20} />
-                <Bar dataKey="Subscriptions" fill="#8b5cf6" radius={[4, 4, 0, 0]} barSize={20} />
-                <Bar dataKey="Fun" fill="#ec4899" radius={[4, 4, 0, 0]} barSize={20} />
-                
-                {/* Dynamic bars for custom categories */}
-                {history.length > 0 && Object.keys(history[0])
-                  .filter(key => !['month', 'Food', 'Subscriptions', 'Fun'].includes(key))
-                  .map((key, index) => (
-                    <Bar 
-                      key={key} 
-                      dataKey={key} 
-                      fill={['#10b981', '#f59e0b', '#6366f1', '#f43f5e'][index % 4]} 
-                      radius={[4, 4, 0, 0]} 
-                      barSize={20} 
-                    />
-                  ))
-                }
+                <Bar dataKey="Food" fill="hsl(var(--chart-1))" radius={[5, 5, 0, 0]} />
+                <Bar dataKey="Fun" fill="hsl(var(--chart-2))" radius={[5, 5, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
+
+        {/* Category Deep Dive Card */}
+        <div className="bg-card border border-border rounded-[2.5rem] p-10 space-y-10 shadow-card">
+          <div className="space-y-1">
+            <h3 className="text-xl font-display font-medium text-foreground tracking-tight">Operational Breakdown</h3>
+            <p className="text-xs text-muted-foreground uppercase font-bold tracking-widest">Density Analysis</p>
+          </div>
+
+          <div className="space-y-8">
+             <div className="space-y-4">
+                <div className="flex justify-between items-end">
+                   <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest italic">Essential Focus</p>
+                   <span className="text-xs font-bold text-foreground tabular-nums">{formatCurrency(totalEssentials)}</span>
+                </div>
+                <div className="h-1 w-full bg-secondary rounded-full overflow-hidden">
+                   <motion.div 
+                    initial={{ width: 0 }}
+                    animate={{ width: `${(totalEssentials/totalExpenses)*100}%` }}
+                    className="h-full bg-primary rounded-full"
+                   />
+                </div>
+             </div>
+
+             <div className="space-y-4">
+                <div className="flex justify-between items-end">
+                   <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest italic">Lifestyle Focus</p>
+                   <span className="text-xs font-bold text-foreground tabular-nums">{formatCurrency(totalLifestyle)}</span>
+                </div>
+                <div className="h-1 w-full bg-secondary rounded-full overflow-hidden">
+                   <motion.div 
+                    initial={{ width: 0 }}
+                    animate={{ width: `${(totalLifestyle/totalExpenses)*100}%` }}
+                    className="h-full bg-primary/40 rounded-full"
+                   />
+                </div>
+             </div>
+
+             <div className="grid grid-cols-1 gap-4 pt-4">
+                {[
+                  { label: 'Housing', val: budget.housing },
+                  { label: 'Food', val: budget.food },
+                  { label: 'Minimums', val: budget.minimums }
+                ].map((item, i) => (
+                  <div key={i} className="flex justify-between items-center bg-secondary/20 p-4 rounded-3xl border border-border/30">
+                    <span className="text-xs font-bold text-muted-foreground uppercase tracking-widest">{item.label}</span>
+                    <span className="text-sm font-bold text-foreground tabular-nums">{formatCurrency(item.val)}</span>
+                  </div>
+                ))}
+             </div>
+          </div>
+        </div>
       </section>
 
-      {/* Optimization Tip Card */}
-      {tip && (
-        <motion.section 
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className={cn(
-            "p-6 rounded-3xl border flex gap-4 items-start shadow-sm",
-            tip.color === 'red' ? "bg-red-50 dark:bg-red-900/20 border-red-100 dark:border-red-800" : "bg-blue-50 dark:bg-blue-900/20 border-blue-100 dark:border-blue-800"
-          )}
-        >
-          <div className={cn(
-            "p-2 rounded-xl shrink-0",
-            tip.color === 'red' ? "bg-red-100 dark:bg-red-900/40 text-red-600 dark:text-red-400" : "bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400"
-          )}>
-            <tip.icon className="w-5 h-5" />
+      {/* Payoff Strategy Lab Card */}
+      <section className="grid grid-cols-1 gap-12">
+        <div className="bg-card border border-border rounded-[3rem] p-12 shadow-card space-y-10">
+          <div className="flex items-center gap-4">
+            <div className="h-12 w-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary">
+              <Calculator className="w-6 h-6" />
+            </div>
+            <h2 className="text-2xl font-display font-medium text-foreground tracking-tight">Payoff Strategy Engine</h2>
           </div>
-          <div className="space-y-1">
-            <h4 className={cn(
-              "font-medium",
-              tip.color === 'red' ? "text-red-900 dark:text-red-100" : "text-blue-900 dark:text-blue-100"
-            )}>
-              {tip.title}
-            </h4>
-            <p className={cn(
-              "text-sm leading-relaxed",
-              tip.color === 'red' ? "text-red-700 dark:text-red-300" : "text-blue-700 dark:text-blue-300"
-            )}>
-              {tip.message}
-            </p>
-          </div>
-        </motion.section>
-      )}
+          <PayoffCalculator payoffPower={Math.max(0, payoffPower)} debts={debts} />
+        </div>
+      </section>
 
-      {/* Live-Updating Footer */}
-      <footer className="fixed bottom-0 left-0 right-0 bg-white dark:bg-black border-t border-gray-100 dark:border-gray-800 p-6 z-30 shadow-[0_-10px_40px_-15px_rgba(0,0,0,0.1)]">
-        <div className="max-w-4xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-gray-100 dark:bg-gray-800 rounded-lg text-black dark:text-white">
-              <TrendingUp className="w-5 h-5" />
-            </div>
-            <div>
-              <p className="text-[10px] font-mono uppercase tracking-widest opacity-60 text-gray-500">Potential Debt Payoff Power</p>
-              <p className="text-2xl font-bold text-black dark:text-white">{formatCurrency(Math.max(0, payoffPower))}</p>
-            </div>
-          </div>
-          <div className="text-right hidden md:block">
-            <p className="text-[10px] font-mono uppercase tracking-widest opacity-60 text-gray-500">Monthly Income</p>
-            <p className="text-lg font-medium text-black dark:text-white">{formatCurrency(budget.monthlyIncome)}</p>
-          </div>
+      {/* Manage Inputs Modal Overlay */}
+      <AnimatePresence>
+        {isModalOpen && (
+          <>
+            <motion.div 
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setIsModalOpen(false)}
+              className="fixed inset-0 bg-background/90 backdrop-blur-md z-[60]"
+            />
+            <motion.div 
+              initial={{ x: '100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '100%' }}
+              transition={{ type: 'spring', damping: 30, stiffness: 300 }}
+              className="fixed right-0 top-0 bottom-0 w-full max-w-xl bg-card border-l border-border z-[70] shadow-2xl p-12 overflow-y-auto"
+            >
+              <div className="space-y-12">
+                <header className="flex justify-between items-start">
+                  <div className="space-y-2">
+                    <h2 className="text-4xl font-display font-medium text-foreground tracking-tight">Manage Ledger</h2>
+                    <p className="text-muted-foreground">Adjust your baseline numbers to refine your strategy.</p>
+                  </div>
+                  <button 
+                    onClick={() => setIsModalOpen(false)}
+                    className="p-3 bg-secondary rounded-full hover:bg-secondary/80 transition-all"
+                  >
+                    <Plus className="w-6 h-6 rotate-45" />
+                  </button>
+                </header>
+
+                <div className="space-y-12 pb-12">
+                  {/* Group 1: Essentials */}
+                  <section className="space-y-8">
+                    <h3 className="text-xs font-bold text-primary uppercase tracking-[0.2em] italic border-b border-border pb-4">Essentials (50% Pillar)</h3>
+                    <div className="space-y-6">
+                      <BudgetInput label="Monthly Income" value={budget.monthlyIncome} onChange={(v) => handleInputChange('monthlyIncome', v)} icon={DollarSign} highlight />
+                      <BudgetInput label="Housing" value={budget.housing} onChange={(v) => handleInputChange('housing', v)} />
+                      <BudgetInput label="Utilities" value={budget.utilities} onChange={(v) => handleInputChange('utilities', v)} />
+                      <BudgetInput label="Insurance" value={budget.insurance} onChange={(v) => handleInputChange('insurance', v)} />
+                      <BudgetInput label="Transportation" value={budget.transportation} onChange={(v) => handleInputChange('transportation', v)} />
+                      <BudgetInput label="Minimums" value={budget.minimums} onChange={(v) => handleInputChange('minimums', v)} readOnly />
+                    </div>
+                  </section>
+
+                  {/* Group 2: Lifestyle */}
+                  <section className="space-y-8">
+                    <h3 className="text-xs font-bold text-primary uppercase tracking-[0.2em] italic border-b border-border pb-4">Lifestyle (30% Pillar)</h3>
+                    <div className="space-y-6">
+                      <BudgetInput label="Food" value={budget.food} onChange={(v) => handleInputChange('food', v)} />
+                      <BudgetInput label="Subscriptions" value={budget.subscriptions} onChange={(v) => handleInputChange('subscriptions', v)} />
+                      <BudgetInput label="Fun" value={budget.fun} onChange={(v) => handleInputChange('fun', v)} />
+                      <BudgetInput label="Emergency Fund" value={budget.emergencyFund} onChange={(v) => handleInputChange('emergencyFund', v)} />
+                      <BudgetInput label="The Buffer" value={budget.buffer} onChange={(v) => handleInputChange('buffer', v)} />
+                      
+                       {/* Custom Categories */}
+                      {budget.customCategories?.map((cat) => (
+                        <CustomBudgetInput 
+                          key={cat.id}
+                          id={cat.id}
+                          name={cat.name}
+                          amount={cat.amount}
+                          onNameChange={(v) => handleCustomCategoryChange(cat.id, 'name', v)}
+                          onAmountChange={(v) => handleCustomCategoryChange(cat.id, 'amount', v)}
+                          onRemove={() => handleRemoveCustomCategory(cat.id)}
+                        />
+                      ))}
+
+                      <button
+                        onClick={handleAddCustomCategory}
+                        className="w-full py-5 border-2 border-dashed border-border rounded-[2rem] text-muted-foreground hover:text-foreground hover:border-primary/50 transition-all flex items-center justify-center gap-3 font-bold text-xs uppercase tracking-widest"
+                      >
+                        <Plus className="w-4 h-4" />
+                        Add Custom Category
+                      </button>
+                    </div>
+                  </section>
+                </div>
+
+                <div className="sticky bottom-0 bg-card pt-8 border-t border-border mt-auto">
+                   <button 
+                    onClick={() => setIsModalOpen(false)}
+                    className="w-full py-6 bg-primary text-primary-foreground font-bold rounded-2xl shadow-xl shadow-primary/20"
+                   >
+                     Apply Ledger Settings
+                   </button>
+                </div>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+
+      {/* Persistence Tracker */}
+      <footer className="fixed bottom-0 left-0 right-0 bg-background/80 backdrop-blur-xl border-t border-border p-8 z-30 flex justify-center translate-y-2">
+        <div className="flex items-center gap-12 tabular-nums">
+           <div className="flex flex-col items-center">
+              <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest italic mb-1">Income</span>
+              <span className="text-xl font-display font-medium text-foreground">{formatCurrency(budget.monthlyIncome)}</span>
+           </div>
+           <div className="h-10 w-px bg-border group" />
+           <div className="flex flex-col items-center">
+              <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest italic mb-1">Expenses</span>
+              <span className="text-xl font-display font-medium text-foreground">{formatCurrency(totalExpenses)}</span>
+           </div>
+           <div className="h-10 w-px bg-border group" />
+           <div className="flex flex-col items-center">
+              <span className="text-[10px] font-bold text-primary uppercase tracking-widest italic mb-1">Net Surplus</span>
+              <span className="text-xl font-display font-bold text-primary underline decoration-primary/30 underline-offset-8">
+                {formatCurrency(Math.max(0, payoffPower))}
+              </span>
+           </div>
         </div>
       </footer>
     </div>
@@ -886,28 +701,28 @@ function CustomBudgetInput({
   status?: 'default' | 'green' | 'yellow' | 'red';
 }) {
   return (
-    <div className="space-y-2 group relative">
+    <div className="space-y-4 group relative">
       <div className="flex items-center justify-between">
         <input 
           type="text"
           value={name}
           onChange={(e) => onNameChange(e.target.value)}
-          className="text-sm font-medium text-gray-700 dark:text-gray-300 bg-transparent border-none outline-none focus:ring-1 focus:ring-blue-500 rounded px-1 -ml-1 w-full"
+          className="text-sm font-bold text-muted-foreground bg-transparent border-none outline-none focus:ring-1 focus:ring-primary rounded px-1 -ml-1 w-full uppercase tracking-widest"
           placeholder="Category Name"
         />
         <button 
           onClick={onRemove}
-          className="p-1 text-gray-400 hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100"
+          className="p-1 text-muted-foreground hover:text-destructive transition-colors opacity-0 group-hover:opacity-100"
         >
           <Trash2 className="w-3.5 h-3.5" />
         </button>
       </div>
       <div className={cn(
-        "relative flex items-center rounded-2xl border transition-all",
-        status === 'green' ? "bg-green-50 dark:bg-green-900/10 border-green-200 dark:border-green-800 focus-within:border-green-500" :
-        status === 'yellow' ? "bg-yellow-50 dark:bg-yellow-900/10 border-yellow-200 dark:border-yellow-800 focus-within:border-yellow-500" :
-        status === 'red' ? "bg-red-50 dark:bg-red-900/10 border-red-200 dark:border-red-800 focus-within:border-red-500" :
-        "bg-gray-50 dark:bg-gray-800/50 border-gray-100 dark:border-gray-800 focus-within:border-black dark:focus-within:border-white"
+        "relative flex items-center rounded-2xl border transition-all focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background",
+        status === 'green' ? "bg-green-50 dark:bg-green-900/10 border-green-200 dark:border-green-800" :
+        status === 'yellow' ? "bg-yellow-50 dark:bg-yellow-900/10 border-yellow-200 dark:border-yellow-800" :
+        status === 'red' ? "bg-red-50 dark:bg-red-900/10 border-red-200 dark:border-red-800" :
+        "bg-secondary/50 border-border"
       )}>
         <DollarSign className={cn(
           "absolute left-4 w-4 h-4",
@@ -966,12 +781,12 @@ function BudgetInput({
         </label>
       </div>
       <div className={cn(
-        "relative flex items-center rounded-2xl border transition-all",
-        highlight ? "bg-blue-50 dark:bg-blue-900/20 border-blue-200 dark:border-blue-800 focus-within:border-blue-500" : 
-        status === 'green' ? "bg-green-50 dark:bg-green-900/10 border-green-200 dark:border-green-800 focus-within:border-green-500" :
-        status === 'yellow' ? "bg-yellow-50 dark:bg-yellow-900/10 border-yellow-200 dark:border-yellow-800 focus-within:border-yellow-500" :
-        status === 'red' ? "bg-red-50 dark:bg-red-900/10 border-red-200 dark:border-red-800 focus-within:border-red-500" :
-        "bg-gray-50 dark:bg-gray-800/50 border-gray-100 dark:border-gray-800 focus-within:border-black dark:focus-within:border-white",
+        "relative flex items-center rounded-2xl border transition-all focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background",
+        highlight ? "bg-primary/5 border-primary/20" : 
+        status === 'green' ? "bg-green-50 dark:bg-green-900/10 border-green-200 dark:border-green-800" :
+        status === 'yellow' ? "bg-yellow-50 dark:bg-yellow-900/10 border-yellow-200 dark:border-yellow-800" :
+        status === 'red' ? "bg-red-50 dark:bg-red-900/10 border-red-200 dark:border-red-800" :
+        "bg-secondary/50 border-border",
         readOnly && "opacity-80"
       )}>
         <Icon className={cn(
@@ -994,106 +809,6 @@ function BudgetInput({
             readOnly && "cursor-default"
           )}
         />
-      </div>
-    </div>
-  );
-}
-
-function StrategyComparison({ debts, milestones, extraPayment }: { debts: any[], milestones: any[], extraPayment: number }) {
-  const snowballStats = calculatePayoffStats(debts, extraPayment, milestones, 'snowball');
-  const avalancheStats = calculatePayoffStats(debts, extraPayment, milestones, 'avalanche');
-
-  const snowballInterest = snowballStats.projection[snowballStats.projection.length - 1]?.totalInterestPaid || 0;
-  const avalancheInterest = avalancheStats.projection[avalancheStats.projection.length - 1]?.totalInterestPaid || 0;
-
-  const interestDifference = Math.abs(snowballInterest - avalancheInterest);
-  const monthsDifference = Math.abs(snowballStats.estimatedMonthsLeft - avalancheStats.estimatedMonthsLeft);
-
-  const winner = avalancheInterest < snowballInterest ? 'Avalanche' : 'Snowball';
-
-  if (debts.length === 0) return null;
-
-  return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <div className="p-2 bg-blue-100 dark:bg-blue-900/20 rounded-lg">
-          <BarChart3 className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-        </div>
-        <h2 className="text-xl font-medium">Strategy Comparison</h2>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Snowball Card */}
-        <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 p-6 rounded-3xl space-y-4 shadow-sm">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="p-1.5 bg-blue-100 dark:bg-blue-900/40 rounded-lg">
-                <TrendingUp className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-              </div>
-              <h3 className="font-medium">Snowball</h3>
-            </div>
-            {winner === 'Snowball' && interestDifference > 0 && (
-              <span className="text-[10px] bg-green-100 dark:bg-green-900/40 text-green-600 dark:text-green-400 px-2 py-0.5 rounded-full font-bold uppercase">Cheaper</span>
-            )}
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1">
-              <p className="text-[10px] font-mono text-gray-400 uppercase">Total Interest</p>
-              <p className="text-lg font-bold">{formatCurrency(snowballInterest)}</p>
-            </div>
-            <div className="space-y-1">
-              <p className="text-[10px] font-mono text-gray-400 uppercase">Payoff Time</p>
-              <p className="text-lg font-bold">{snowballStats.estimatedMonthsLeft} months</p>
-            </div>
-          </div>
-        </div>
-
-        {/* Avalanche Card */}
-        <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 p-6 rounded-3xl space-y-4 shadow-sm">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="p-1.5 bg-purple-100 dark:bg-purple-900/40 rounded-lg">
-                <Zap className="w-4 h-4 text-purple-600 dark:text-purple-400" />
-              </div>
-              <h3 className="font-medium">Avalanche</h3>
-            </div>
-            {winner === 'Avalanche' && interestDifference > 0 && (
-              <span className="text-[10px] bg-green-100 dark:bg-green-900/40 text-green-600 dark:text-green-400 px-2 py-0.5 rounded-full font-bold uppercase">Cheaper</span>
-            )}
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1">
-              <p className="text-[10px] font-mono text-gray-400 uppercase">Total Interest</p>
-              <p className="text-lg font-bold">{formatCurrency(avalancheInterest)}</p>
-            </div>
-            <div className="space-y-1">
-              <p className="text-[10px] font-mono text-gray-400 uppercase">Payoff Time</p>
-              <p className="text-lg font-bold">{avalancheStats.estimatedMonthsLeft} months</p>
-            </div>
-          </div>
-        </div>
-
-        {/* Comparison Insight */}
-        <div className="md:col-span-2 p-6 bg-blue-50 dark:bg-blue-900/10 rounded-3xl border border-blue-100 dark:border-blue-900/20 flex items-start gap-4">
-          <div className="p-2 bg-blue-100 dark:bg-blue-900/40 rounded-xl shrink-0">
-            <Info className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-          </div>
-          <div className="space-y-1">
-            <h4 className="font-medium text-blue-900 dark:text-blue-100">Strategy Insight</h4>
-            <p className="text-sm text-blue-700 dark:text-blue-300 leading-relaxed">
-              {interestDifference > 0 ? (
-                <>The <span className="font-bold">{winner}</span> method is the most cost-effective, saving you <span className="font-bold text-emerald-600 dark:text-emerald-400">{formatCurrency(interestDifference)}</span> in total interest.</>
-              ) : (
-                <>Both methods result in the same total interest paid.</>
-              )}
-              {monthsDifference > 0 ? (
-                <> It also finishes <span className="font-bold">{monthsDifference} months</span> {avalancheStats.estimatedMonthsLeft < snowballStats.estimatedMonthsLeft ? 'sooner' : 'later'} than the {winner === 'Avalanche' ? 'Snowball' : 'Avalanche'} method.</>
-              ) : (
-                <> Both methods result in the same payoff timeline of <span className="font-bold">{snowballStats.estimatedMonthsLeft} months</span>.</>
-              )}
-            </p>
-          </div>
-        </div>
       </div>
     </div>
   );

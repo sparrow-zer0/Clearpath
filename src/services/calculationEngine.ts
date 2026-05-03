@@ -160,11 +160,25 @@ export function calculatePayoffStats(
   debts: Debt[],
   extraPayment: number,
   milestones: Milestone[],
-  payoffMethod: 'snowball' | 'avalanche' = 'snowball'
+  payoffMethod: 'snowball' | 'avalanche' | 'hybrid' = 'snowball',
+  customOrder?: string[]
 ): AggregateStats & { projection: ProjectionPoint[] } {
   if (debts.length === 0) return createEmptyStats();
 
   const sortedDebts = [...debts].sort((a, b) => {
+    if (payoffMethod === 'hybrid' && customOrder) {
+      const indexA = customOrder.indexOf(a.id);
+      const indexB = customOrder.indexOf(b.id);
+      
+      // If both exist in custom order, sort by their index
+      if (indexA !== -1 && indexB !== -1) return indexA - indexB;
+      // If one doesn't exist, push it to the end
+      if (indexA !== -1) return -1;
+      if (indexB !== -1) return 1;
+      // Fallback to default sorting (snowball) if neither in custom order
+      return a.currentBalance - b.currentBalance;
+    }
+
     return payoffMethod === 'avalanche' 
       ? b.apr - a.apr 
       : a.currentBalance - b.currentBalance;

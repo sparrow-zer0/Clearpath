@@ -45,8 +45,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             if (!userData.streaks) {
               userData.streaks = {
                 dailyHabits: { current: 0, longest: 0, lastUpdate: '' },
-                budgetReview: { current: 0, longest: 0, lastUpdate: '' }
+                budgetReview: { current: 0, longest: 0, lastUpdate: '' },
+                awareness: { current: 0, longest: 0, lastUpdate: '' }
               };
+              updatePayload.streaks = userData.streaks;
+              needsUpdate = true;
+            } else if (!userData.streaks.awareness) {
+              userData.streaks.awareness = { current: 0, longest: 0, lastUpdate: '' };
+              updatePayload.streaks = userData.streaks;
+              needsUpdate = true;
+            }
+
+            // Update Awareness Streak Passively
+            const awarenessStreak = userData.streaks.awareness;
+            if (awarenessStreak.lastUpdate !== today) {
+              const yesterday = new Date();
+              yesterday.setDate(yesterday.getDate() - 1);
+              const yesterdayStr = yesterday.toISOString().split('T')[0];
+
+              if (awarenessStreak.lastUpdate === yesterdayStr) {
+                awarenessStreak.current += 1;
+              } else {
+                awarenessStreak.current = 1;
+              }
+              awarenessStreak.lastUpdate = today;
+              if (awarenessStreak.current > awarenessStreak.longest) {
+                awarenessStreak.longest = awarenessStreak.current;
+              }
               updatePayload.streaks = userData.streaks;
               needsUpdate = true;
             }
@@ -113,7 +138,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               monthlyHabits: { ...DEFAULT_MONTHLY_HABITS, lastChecked: today.slice(0, 7) },
               streaks: {
                 dailyHabits: { current: 0, longest: 0, lastUpdate: '' },
-                budgetReview: { current: 0, longest: 0, lastUpdate: '' }
+                budgetReview: { current: 0, longest: 0, lastUpdate: '' },
+                awareness: { current: 1, longest: 1, lastUpdate: today }
               },
               achievements: [],
               counters: {

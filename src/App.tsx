@@ -4,7 +4,7 @@ import { ThemeProvider } from './components/ThemeContext';
 import { DebtProvider } from './components/DebtContext';
 import Dashboard from './components/Dashboard';
 import DecisionLab from './components/DecisionLab';
-import FinancialHabits from './components/FinancialHabits';
+import DebtRoster from './components/DebtRoster';
 import EstimatedBudget from './components/EstimatedBudget';
 import Onboarding from './components/Onboarding';
 import AboutPrivacy from './components/AboutPrivacy';
@@ -12,14 +12,14 @@ import Menu from './components/Menu';
 import Login from './components/Login';
 import { useTheme } from './components/ThemeContext';
 import { ThemeToggle } from './components/ThemeToggle';
-import { LayoutDashboard, Brain, Settings, CheckCircle2, Calculator, Flame } from 'lucide-react';
+import { LayoutDashboard, Brain, Settings, CheckCircle2, Calculator, Flame, CreditCard } from 'lucide-react';
 import { cn } from './lib/utils';
 
 function AppContent() {
   const { user, loading } = useAuth();
   const { theme, setTheme } = useTheme();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'decision-lab' | 'habits' | 'budget' | 'about'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'decision-lab' | 'debts' | 'budget' | 'about'>('dashboard');
   const [debtToEdit, setDebtToEdit] = useState<any>(null);
 
   React.useEffect(() => {
@@ -73,8 +73,8 @@ function AppContent() {
             <nav aria-label="Primary Navigation" className="hidden md:flex items-center gap-1">
               {[
                 { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+                { id: 'debts', label: 'Debts', icon: CreditCard },
                 { id: 'decision-lab', label: 'Decision Lab', icon: Brain },
-                { id: 'habits', label: 'Financial Habits', icon: CheckCircle2 },
                 { id: 'budget', label: 'Estimated Budget', icon: Calculator },
               ].map((item) => {
                 const Icon = item.icon;
@@ -119,10 +119,10 @@ function AppContent() {
       <main className="pb-24">
         {activeTab === 'dashboard' ? (
           <Dashboard onOpenMenu={() => setIsMenuOpen(true)} onEditDebt={handleEditDebt} />
+        ) : activeTab === 'debts' ? (
+          <DebtRoster onEditDebt={handleEditDebt} />
         ) : activeTab === 'decision-lab' ? (
           <DecisionLab />
-        ) : activeTab === 'habits' ? (
-          <FinancialHabits />
         ) : activeTab === 'budget' ? (
           <EstimatedBudget />
         ) : (
