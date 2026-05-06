@@ -130,7 +130,14 @@ function AppContent() {
         )}
       </main>
 
-      <Menu isOpen={isMenuOpen} onClose={handleCloseMenu} initialDebtToEdit={debtToEdit} onOpenAbout={() => { setActiveTab('about'); setIsMenuOpen(false); }} />
+      <Menu 
+        isOpen={isMenuOpen} 
+        onClose={handleCloseMenu} 
+        initialDebtToEdit={debtToEdit} 
+        onOpenAbout={() => { setActiveTab('about'); setIsMenuOpen(false); }}
+        setActiveTab={setActiveTab}
+        activeTab={activeTab}
+      />
     </div>
   );
 }

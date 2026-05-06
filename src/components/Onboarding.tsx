@@ -10,6 +10,7 @@ export default function Onboarding() {
   const { user, updateSettings } = useAuth();
   const { debts, addDebt } = useDebt();
   const [step, setStep] = useState(1);
+  const totalSteps = 4;
   const [extraPayment, setExtraPayment] = useState(user?.settings.extraPayment?.toString() || '0');
   const [newDebt, setNewDebt] = useState({
     creditorName: '',
@@ -34,6 +35,11 @@ export default function Onboarding() {
     const apr = parseFloat(newDebt.apr);
     const minimumPayment = parseFloat(newDebt.minimumPayment);
 
+    if (isNaN(startingBalance) || isNaN(currentBalance) || isNaN(apr) || isNaN(minimumPayment)) {
+      setFormError('Please enter valid numeric values.');
+      return;
+    }
+
     if (startingBalance < 0 || currentBalance < 0 || apr < 0 || apr > 100 || minimumPayment < 0) {
       setFormError('Please ensure all numerical values are positive and APR is between 0-100.');
       return;
@@ -53,75 +59,87 @@ export default function Onboarding() {
   };
 
   return (
-    <div className="fixed inset-0 z-[60] bg-white dark:bg-black overflow-y-auto">
-      <div className="max-w-2xl mx-auto px-4 py-12 md:py-24">
+    <div className="fixed inset-0 z-[60] bg-background flex flex-col items-center justify-center p-4">
+      <div className="w-full max-w-xl mx-auto space-y-12">
+        {/* Progress Bar */}
+        <div className="space-y-4">
+          <div className="flex justify-between items-center text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
+            <span>Step {step} of 4</span>
+            <span className="nums">{Math.round((step / totalSteps) * 100)}% Complete</span>
+          </div>
+          <div className="h-1 bg-secondary rounded-full overflow-hidden">
+            <motion.div 
+              initial={{ width: 0 }}
+              animate={{ width: `${(step / totalSteps) * 100}%` }}
+              className="h-full bg-primary transition-all duration-700 ease-in-out"
+            />
+          </div>
+        </div>
+
         <AnimatePresence mode="wait">
           {step === 1 && (
             <motion.div
               key="step1"
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -20 }}
-              className="space-y-8"
+              initial={{ opacity: 0, scale: 0.98, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 1.02, y: -10 }}
+              transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+              className="bg-card border border-border p-10 rounded-[3rem] shadow-card space-y-10"
             >
               <div className="space-y-4 text-center">
-                <div className="inline-flex p-3 bg-blue-50 dark:bg-blue-900/20 rounded-2xl text-blue-500 mb-4">
+                <div className="inline-flex p-4 bg-primary/10 rounded-2xl text-primary mb-2">
                   <Trophy className="w-8 h-8" />
                 </div>
-                <h1 className="text-4xl font-bold tracking-tight">Welcome to Debt Payoff Tracker</h1>
-                <p className="text-gray-500 dark:text-gray-400 text-lg">
-                  Let's set up your strategy for financial freedom. You can change these settings at any time.
+                <h1 className="text-4xl font-serif font-medium tracking-tight text-foreground">Welcome to the Lab</h1>
+                <p className="text-muted-foreground leading-relaxed max-w-md mx-auto">
+                  Let's engineer your strategy for financial freedom. Your data stays private and secure.
                 </p>
               </div>
 
-              <div className="grid gap-4">
-                <label className="text-sm font-mono text-gray-500 uppercase tracking-widest">Select Your Payoff Strategy</label>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-6">
+                <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest text-center block">Pick Your Initial Methodology</label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <button
                       onClick={() => updateSettings({ payoffMethod: 'snowball' })}
-                      aria-pressed={user?.settings.payoffMethod === 'snowball'}
-                      aria-label="Select Snowball Method"
                       className={cn(
-                        "p-6 rounded-2xl border-2 text-left transition-all focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white focus-visible:outline-none",
+                        "p-8 rounded-3xl border-2 text-left transition-all ring-offset-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                         user?.settings.payoffMethod === 'snowball'
-                          ? "border-black dark:border-white bg-gray-50 dark:bg-gray-900"
-                          : "border-gray-100 dark:border-gray-800 hover:border-gray-200 dark:hover:border-gray-700"
+                          ? "border-primary bg-primary/5 shadow-inner"
+                          : "border-border hover:border-primary/20 bg-secondary/30"
                       )}
                     >
-                      <h3 className="font-bold text-lg mb-2">Snowball Method</h3>
-                      <p className="text-sm text-gray-600 dark:text-gray-400">
-                        Pay off smallest balances first for quick psychological wins.
+                      <h3 className="font-serif font-medium text-xl mb-2 text-foreground">Snowball</h3>
+                      <p className="text-xs text-muted-foreground leading-relaxed italic">
+                        Smallest balance first. Built for dopamine hits and momentum.
                       </p>
                     </button>
                     <button
                       onClick={() => updateSettings({ payoffMethod: 'avalanche' })}
-                      aria-pressed={user?.settings.payoffMethod === 'avalanche'}
-                      aria-label="Select Avalanche Method"
                       className={cn(
-                        "p-6 rounded-2xl border-2 text-left transition-all focus-visible:ring-2 focus-visible:ring-black dark:focus-visible:ring-white focus-visible:outline-none",
+                        "p-8 rounded-3xl border-2 text-left transition-all ring-offset-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                         user?.settings.payoffMethod === 'avalanche'
-                          ? "border-black dark:border-white bg-gray-50 dark:bg-gray-900"
-                          : "border-gray-100 dark:border-gray-800 hover:border-gray-200 dark:hover:border-gray-700"
+                          ? "border-primary bg-primary/5 shadow-inner"
+                          : "border-border hover:border-primary/20 bg-secondary/30"
                       )}
                     >
-                      <h3 className="font-bold text-lg mb-2">Avalanche Method</h3>
-                      <p className="text-sm text-gray-600 dark:text-gray-400">
-                        Pay off highest interest rates first to save the most money.
+                      <h3 className="font-serif font-medium text-xl mb-2 text-foreground">Avalanche</h3>
+                      <p className="text-xs text-muted-foreground leading-relaxed italic">
+                        Highest APR first. The mathematically pure path to freedom.
                       </p>
                     </button>
                 </div>
               </div>
 
-              <div className="flex flex-col gap-4 pt-4">
+              <div className="flex flex-col gap-6 pt-4">
                 <button
                   onClick={() => setStep(2)}
-                  className="w-full bg-black dark:bg-white text-white dark:text-black py-4 rounded-2xl font-bold text-lg hover:opacity-90 transition-opacity flex items-center justify-center gap-2"
+                  className="w-full bg-primary text-primary-foreground py-5 rounded-[2rem] font-bold text-lg hover:opacity-90 transition-all shadow-float flex items-center justify-center gap-3 group"
                 >
-                  Next: Extra Payment <ArrowRight className="w-5 h-5" />
+                  Step Into Strategy <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
                 </button>
                 <button
                   onClick={handleComplete}
-                  className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 text-sm font-medium"
+                  className="text-muted-foreground hover:text-foreground text-xs font-bold uppercase tracking-widest transition-colors"
                 >
                   Skip Onboarding
                 </button>
@@ -135,38 +153,39 @@ export default function Onboarding() {
               initial={{ opacity: 0, x: 20 }}
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -20 }}
-              className="space-y-8"
+              className="bg-card border border-border p-10 rounded-[3rem] shadow-card space-y-10"
             >
               <div className="space-y-4 text-center">
-                <div className="inline-flex p-3 bg-green-50 dark:bg-green-900/20 rounded-2xl text-green-500 mb-4">
+                <div className="inline-flex p-4 bg-primary/10 rounded-2xl text-primary mb-2">
                   <Plus className="w-8 h-8" />
                 </div>
-                <h2 className="text-3xl font-bold tracking-tight">Boost Your Payoff</h2>
-                <p className="text-gray-500 dark:text-gray-400 text-lg">
-                  How much extra can you realistically put towards your debt each month? Even $50 makes a massive difference in interest saved.
+                <h2 className="text-4xl font-serif font-medium tracking-tight text-foreground">Define Your Power</h2>
+                <p className="text-muted-foreground leading-relaxed">
+                  How much extra force can you realistically apply to your debt payoff each month?
                 </p>
               </div>
 
-              <div className="space-y-4">
-                <label className="text-sm font-mono text-gray-500 uppercase tracking-widest">Extra Monthly Payment</label>
-                <div className="relative">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 font-bold">$</span>
+              <div className="space-y-6">
+                <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest block text-center">Extra Monthly Acceleration</label>
+                <div className="relative group">
+                  <span className="absolute left-6 top-1/2 -translate-y-1/2 text-primary font-bold text-2xl">$</span>
                   <input 
                     type="number"
                     min="0"
                     step="10"
+                    autoFocus
                     value={extraPayment}
                     onChange={e => setExtraPayment(e.target.value)}
-                    className="w-full bg-gray-50 dark:bg-gray-900 border-2 border-gray-100 dark:border-gray-800 p-6 pl-8 rounded-2xl text-2xl font-bold focus:outline-none focus:border-black dark:focus:border-white transition-all"
+                    className="w-full bg-secondary/30 border-2 border-border p-8 pl-12 rounded-[2rem] text-4xl font-display font-medium nums focus:outline-none focus:border-primary transition-all text-foreground"
                     placeholder="0.00"
                   />
                 </div>
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-3 gap-4">
                   {[50, 100, 250].map(amount => (
                     <button
                       key={amount}
                       onClick={() => setExtraPayment(amount.toString())}
-                      className="py-3 px-4 rounded-xl border border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-900 font-medium transition-colors"
+                      className="py-4 px-6 rounded-2xl border border-border bg-card hover:bg-secondary/50 font-bold nums transition-all shadow-sm"
                     >
                       +${amount}
                     </button>
@@ -174,28 +193,28 @@ export default function Onboarding() {
                 </div>
               </div>
 
-              <div className="flex flex-col gap-4 pt-4">
+              <div className="flex flex-col gap-6 pt-4">
                 <button
                   onClick={() => {
                     updateSettings({ extraPayment: parseFloat(extraPayment) || 0 });
                     setStep(3);
                   }}
-                  className="w-full bg-black dark:bg-white text-white dark:text-black py-4 rounded-2xl font-bold text-lg hover:opacity-90 transition-opacity flex items-center justify-center gap-2"
+                  className="w-full bg-primary text-primary-foreground py-5 rounded-[2rem] font-bold text-lg hover:opacity-90 transition-all shadow-float flex items-center justify-center gap-3 group"
                 >
-                  Next: Add Creditors <ArrowRight className="w-5 h-5" />
+                  Configure Creditors <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
                 </button>
-                <div className="flex justify-between items-center">
+                <div className="flex justify-between items-center px-4">
                   <button
                     onClick={() => setStep(1)}
-                    className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 text-sm font-medium"
+                    className="text-muted-foreground hover:text-foreground text-xs font-bold uppercase tracking-widest transition-colors"
                   >
-                    Back to Strategy
+                    Back
                   </button>
                   <button
                     onClick={handleComplete}
-                    className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 text-sm font-medium"
+                    className="text-muted-foreground hover:text-foreground text-xs font-bold uppercase tracking-widest transition-colors"
                   >
-                    Skip Onboarding
+                    Skip
                   </button>
                 </div>
               </div>
@@ -208,148 +227,121 @@ export default function Onboarding() {
               initial={{ opacity: 0, x: 20 }}
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -20 }}
-              className="space-y-8"
+              className="bg-card border border-border p-10 rounded-[3rem] shadow-card space-y-8"
             >
-              <div className="space-y-4">
-                <h2 className="text-3xl font-bold tracking-tight">Add Your First Creditors</h2>
-                <p className="text-gray-500 dark:text-gray-400">
-                  Enter a few debts to see your payoff plan in action. You can always add more later.
+              <div className="space-y-4 text-center">
+                <h2 className="text-4xl font-serif font-medium tracking-tight text-foreground">Add Your Creditors</h2>
+                <p className="text-muted-foreground leading-relaxed">
+                  Enter your core debts to see the simulation in action.
                 </p>
               </div>
 
               {formError && (
-                <div className="bg-red-50 dark:bg-red-900/20 border border-red-100 dark:border-red-900/30 p-4 rounded-xl text-red-500 text-sm">
+                <div className="bg-destructive/10 border border-destructive/20 p-4 rounded-2xl text-destructive text-xs font-bold text-center">
                   {formError}
                 </div>
               )}
 
-              <form onSubmit={handleAddDebt} className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-gray-50 dark:bg-gray-900 p-6 rounded-2xl">
+              <form onSubmit={handleAddDebt} className="grid grid-cols-1 sm:grid-cols-2 gap-6 bg-secondary/20 p-8 rounded-[2rem] border border-border/50">
                 <div className="space-y-2">
-                  <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">Creditor Name</label>
+                  <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Creditor</label>
                   <input 
                     required
                     value={newDebt.creditorName}
                     onChange={e => setNewDebt({ ...newDebt, creditorName: e.target.value })}
-                    className="w-full bg-white dark:bg-black border border-gray-200 dark:border-gray-800 p-3 rounded-xl focus:outline-none focus:border-black dark:focus:border-white"
-                    placeholder="e.g. Chase Card"
+                    className="w-full bg-background border border-border p-4 rounded-xl focus:outline-none focus:border-primary text-sm font-medium"
+                    placeholder="e.g. Chase"
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">Category</label>
+                  <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Type</label>
                   <select 
                     required
                     value={newDebt.category}
                     onChange={e => setNewDebt({ ...newDebt, category: e.target.value as DebtCategory })}
-                    className="w-full bg-white dark:bg-black border border-gray-200 dark:border-gray-800 p-3 rounded-xl focus:outline-none focus:border-black dark:focus:border-white"
+                    className="w-full bg-background border border-border p-4 rounded-xl focus:outline-none focus:border-primary text-xs font-bold uppercase tracking-widest"
                   >
                     <option value="credit_card">Credit Card</option>
                     <option value="student_loan">Student Loan</option>
                     <option value="mortgage">Mortgage</option>
                     <option value="auto_loan">Auto Loan</option>
-                    <option value="personal_loan">Personal Loan</option>
+                    <option value="personal_loan">Personal</option>
                     <option value="medical">Medical</option>
                     <option value="other">Other</option>
                   </select>
                 </div>
                 <div className="space-y-2">
-                  <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">Current Balance</label>
-                  <input 
-                    required
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={newDebt.currentBalance}
-                    onChange={e => setNewDebt({ ...newDebt, currentBalance: e.target.value })}
-                    className="w-full bg-white dark:bg-black border border-gray-200 dark:border-gray-800 p-3 rounded-xl focus:outline-none focus:border-black dark:focus:border-white"
-                    placeholder="0.00"
-                  />
+                  <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Current Balance</label>
+                  <div className="relative">
+                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground font-bold">$</span>
+                    <input 
+                      required
+                      type="number"
+                      step="0.01"
+                      value={newDebt.currentBalance}
+                      onChange={e => setNewDebt({ ...newDebt, currentBalance: e.target.value })}
+                      className="w-full bg-background border border-border p-4 pl-10 rounded-xl focus:outline-none focus:border-primary text-sm font-bold nums"
+                      placeholder="0"
+                    />
+                  </div>
                 </div>
                 <div className="space-y-2">
-                  <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">APR (%)</label>
+                  <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">APR (%)</label>
                   <input 
                     required
                     type="number"
-                    min="0"
-                    max="100"
                     step="0.01"
                     value={newDebt.apr}
                     onChange={e => setNewDebt({ ...newDebt, apr: e.target.value })}
-                    className="w-full bg-white dark:bg-black border border-gray-200 dark:border-gray-800 p-3 rounded-xl focus:outline-none focus:border-black dark:focus:border-white"
+                    className="w-full bg-background border border-border p-4 rounded-xl focus:outline-none focus:border-primary text-sm font-bold nums"
                     placeholder="19.99"
                   />
                 </div>
-                <div className="space-y-2">
-                  <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">Min Payment</label>
-                  <input 
-                    required
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={newDebt.minimumPayment}
-                    onChange={e => setNewDebt({ ...newDebt, minimumPayment: e.target.value })}
-                    className="w-full bg-white dark:bg-black border border-gray-200 dark:border-gray-800 p-3 rounded-xl focus:outline-none focus:border-black dark:focus:border-white"
-                    placeholder="0.00"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-xs font-mono text-gray-500 uppercase tracking-widest">Starting Balance</label>
-                  <input 
-                    required
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={newDebt.startingBalance}
-                    onChange={e => setNewDebt({ ...newDebt, startingBalance: e.target.value })}
-                    className="w-full bg-white dark:bg-black border border-gray-200 dark:border-gray-800 p-3 rounded-xl focus:outline-none focus:border-black dark:focus:border-white"
-                    placeholder="0.00"
-                  />
-                </div>
-                <div className="md:col-span-2">
+                <div className="sm:col-span-2">
                   <button 
                     type="submit"
-                    className="w-full bg-black dark:bg-white text-white dark:text-black p-4 rounded-xl font-bold hover:opacity-90 transition-opacity flex items-center justify-center gap-2"
+                    className="w-full bg-foreground text-background py-4 rounded-2xl font-bold hover:bg-foreground/90 transition-all flex items-center justify-center gap-2 shadow-sm"
                   >
-                    <Plus className="w-5 h-5" /> Add Creditor
+                    <Plus className="w-5 h-5" /> Add to Simulation
                   </button>
                 </div>
               </form>
 
               {debts.length > 0 && (
-                <div className="space-y-3">
-                  <label className="text-sm font-mono text-gray-500 uppercase tracking-widest">Added Creditors ({debts.length})</label>
-                  <div className="grid gap-2">
+                <div className="space-y-4 max-h-[160px] overflow-y-auto pr-2 custom-scrollbar">
+                  <div className="grid gap-3">
                     {debts.map(debt => (
-                      <div key={debt.id} className="flex justify-between items-center p-4 bg-white dark:bg-black border border-gray-100 dark:border-gray-800 rounded-xl">
-                        <div>
-                          <p className="font-bold">{debt.creditorName}</p>
-                          <p className="text-xs text-gray-400 uppercase font-mono">{debt.category.replace('_', ' ')}</p>
+                      <div key={debt.id} className="flex justify-between items-center p-5 bg-background border border-border rounded-2xl animate-in fade-in slide-in-from-right-4">
+                        <div className="space-y-1">
+                          <p className="font-serif font-medium text-foreground">{debt.creditorName}</p>
+                          <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-widest">{debt.category.replace('_', ' ')}</p>
                         </div>
-                        <p className="font-mono font-bold">{formatCurrency(debt.currentBalance)}</p>
+                        <p className="font-display font-medium text-lg text-primary nums">{formatCurrency(debt.currentBalance)}</p>
                       </div>
                     ))}
                   </div>
                 </div>
               )}
 
-              <div className="flex flex-col gap-4 pt-4">
+              <div className="flex flex-col gap-6 pt-4">
                 <button
                   onClick={() => setStep(4)}
-                  className="w-full bg-black dark:bg-white text-white dark:text-black py-4 rounded-2xl font-bold text-lg hover:opacity-90 transition-opacity flex items-center justify-center gap-2"
+                  className="w-full bg-primary text-primary-foreground py-5 rounded-[2rem] font-bold text-lg hover:opacity-90 transition-all shadow-float flex items-center justify-center gap-3 group"
                 >
-                  Final Step <ArrowRight className="w-5 h-5" />
+                  Finalize Review <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
                 </button>
-                <div className="flex justify-between items-center">
+                <div className="flex justify-between items-center px-4">
                   <button
                     onClick={() => setStep(2)}
-                    className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 text-sm font-medium"
+                    className="text-muted-foreground hover:text-foreground text-xs font-bold uppercase tracking-widest transition-colors"
                   >
-                    Back to Extra Payment
+                    Back
                   </button>
                   <button
                     onClick={handleComplete}
-                    className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 text-sm font-medium"
+                    className="text-muted-foreground hover:text-foreground text-xs font-bold uppercase tracking-widest transition-colors"
                   >
-                    Skip Onboarding
+                    Skip
                   </button>
                 </div>
               </div>
@@ -362,63 +354,54 @@ export default function Onboarding() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 1.05 }}
-              className="space-y-8 text-center"
+              className="bg-card border border-border p-12 rounded-[3rem] shadow-card text-center space-y-10"
             >
-              <div className="inline-flex p-4 bg-green-50 dark:bg-green-900/20 rounded-full text-green-500 mb-4">
-                <CheckCircle2 className="w-12 h-12" />
+              <div className="inline-flex p-6 bg-primary/10 rounded-full text-primary mb-2 shadow-inner">
+                <CheckCircle2 className="w-16 h-16" />
               </div>
               <div className="space-y-4">
-                <h2 className="text-4xl font-bold tracking-tight">You're All Set!</h2>
-                <p className="text-gray-500 dark:text-gray-400 text-lg">
-                  Your personalized debt payoff plan is ready. Here's how to manage your account moving forward:
+                <h2 className="text-4xl font-serif font-medium tracking-tight text-foreground">Welcome Aboard</h2>
+                <p className="text-muted-foreground leading-relaxed max-w-sm mx-auto">
+                  Your personalized strategy is primed. You're now entering the Debt Payoff Lab.
                 </p>
               </div>
 
               <div className="grid gap-4 text-left">
-                <div className="p-6 bg-gray-50 dark:bg-gray-900 rounded-2xl flex gap-4">
-                  <div className="p-2 bg-white dark:bg-black rounded-lg h-fit">
-                    <Settings className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h4 className="font-bold mb-1">Strategy & Settings</h4>
-                    <p className="text-sm text-gray-500 dark:text-gray-400">
-                      Change your payoff method or extra monthly payment in <strong>Menu &gt; Settings</strong>.
-                    </p>
-                  </div>
-                </div>
-                <div className="p-6 bg-gray-50 dark:bg-gray-900 rounded-2xl flex gap-4">
-                  <div className="p-2 bg-white dark:bg-black rounded-lg h-fit">
-                    <CreditCard className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h4 className="font-bold mb-1">Manage Creditors</h4>
-                    <p className="text-sm text-gray-500 dark:text-gray-400">
-                      Add, edit, or remove debts at any time in <strong>Menu &gt; Creditors</strong>.
-                    </p>
-                  </div>
-                </div>
-                <div className="p-6 bg-gray-50 dark:bg-gray-900 rounded-2xl flex gap-4">
-                  <div className="p-2 bg-white dark:bg-black rounded-lg h-fit">
-                    <Info className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h4 className="font-bold mb-1">Daily Habits</h4>
-                    <p className="text-sm text-gray-500 dark:text-gray-400">
-                      Stay consistent by logging your daily financial habits on the <strong>Financial Habits</strong> tab.
-                    </p>
-                  </div>
-                </div>
+                <OnboardingInfoCard 
+                  icon={<Settings className="w-5 h-5" />} 
+                  title="Strategy & Lab" 
+                  desc="Tweak your methodology and variables anytime in the Decision Lab."
+                />
+                <OnboardingInfoCard 
+                  icon={<CreditCard className="w-5 h-5" />} 
+                  title="Manage Creditors" 
+                  desc="Update balances or add new accounts in the Primary Menu."
+                />
               </div>
 
               <button
                 onClick={handleComplete}
-                className="w-full bg-black dark:bg-white text-white dark:text-black py-4 rounded-2xl font-bold text-lg hover:opacity-90 transition-opacity"
+                className="w-full bg-primary text-primary-foreground py-5 rounded-[2rem] font-bold text-lg hover:opacity-90 transition-all shadow-float"
               >
-                Go to Dashboard
+                Enter the Dashboard
               </button>
             </motion.div>
           )}
         </AnimatePresence>
+      </div>
+    </div>
+  );
+}
+
+function OnboardingInfoCard({ icon, title, desc }: { icon: React.ReactNode, title: string, desc: string }) {
+  return (
+    <div className="p-6 bg-secondary/30 border border-border rounded-3xl flex gap-5 items-start">
+      <div className="p-3 bg-card border border-border rounded-xl h-fit text-primary shadow-sm">
+        {icon}
+      </div>
+      <div className="space-y-1">
+        <h4 className="font-serif font-medium text-lg text-foreground">{title}</h4>
+        <p className="text-sm text-muted-foreground leading-relaxed italic">{desc}</p>
       </div>
     </div>
   );

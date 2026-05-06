@@ -414,41 +414,53 @@ export default function EstimatedBudget() {
             </div>
           </div>
 
-          <div className="h-[300px] w-full bg-secondary/30 rounded-[2.5rem] p-10 flex items-center justify-center border border-border/50 relative">
-             <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={chartData}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={70}
-                    outerRadius={100}
-                    paddingAngle={8}
-                    dataKey="value"
-                  >
-                    {chartData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.color} stroke="none" />
-                    ))}
-                  </Pie>
-                  <Tooltip 
-                    content={({ active, payload }) => {
-                      if (active && payload && payload.length) {
-                        return (
-                          <div className="bg-background border border-border p-3 rounded-xl shadow-xl text-[10px] font-bold uppercase tracking-widest tabular-nums">
-                            <p className="text-foreground">{payload[0].name}: {formatCurrency(payload[0].value as number)}</p>
-                          </div>
-                        );
-                      }
-                      return null;
-                    }}
-                  />
-                </PieChart>
-             </ResponsiveContainer>
-             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Efficiency</p>
-                <p className="text-2xl font-display font-bold text-foreground">
-                  {budget.monthlyIncome > 0 ? Math.round((totalExpenses / budget.monthlyIncome) * 100) : 0}%
-                </p>
+          <div className="bg-secondary/30 rounded-[2.5rem] p-10 border border-border/50 relative overflow-hidden">
+             <div className="h-[220px] w-full relative">
+               <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none z-10">
+                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest leading-none mb-1">Efficiency</p>
+                  <p className="text-2xl font-display font-bold text-foreground leading-none">
+                    {budget.monthlyIncome > 0 ? Math.round((totalExpenses / budget.monthlyIncome) * 100) : 0}%
+                  </p>
+               </div>
+               <ResponsiveContainer width="100%" height="100%">
+                  <PieChart md-role="Efficiency Chart">
+                    <Pie
+                      data={chartData}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={60}
+                      outerRadius={90}
+                      paddingAngle={8}
+                      dataKey="value"
+                    >
+                      {chartData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} stroke="none" />
+                      ))}
+                    </Pie>
+                    <Tooltip 
+                      content={({ active, payload }) => {
+                        if (active && payload && payload.length) {
+                          return (
+                            <div className="bg-background border border-border p-3 rounded-xl shadow-xl text-[10px] font-bold uppercase tracking-widest tabular-nums">
+                              <p className="text-foreground">{payload[0].name}: {formatCurrency(payload[0].value as number)}</p>
+                            </div>
+                          );
+                        }
+                        return null;
+                      }}
+                    />
+                  </PieChart>
+               </ResponsiveContainer>
+             </div>
+             
+             {/* Legend or sub-stats could go here if needed, but keeping it clean */}
+             <div className="mt-4 flex justify-center gap-6">
+                {chartData.map((item, i) => (
+                  <div key={i} className="flex items-center gap-2">
+                    <div className="w-2 h-2 rounded-full" style={{ backgroundColor: item.color }} />
+                    <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">{item.name}</span>
+                  </div>
+                ))}
              </div>
           </div>
         </div>

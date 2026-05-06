@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { auth, db, onAuthStateChanged, signInWithPopup, googleProvider, signOut, doc, getDoc, setDoc, onSnapshot, writeBatch, collection, getDocs } from '../firebase';
+import { auth, db, onAuthStateChanged, signInWithPopup, googleProvider, signOut, doc, getDoc, setDoc, onSnapshot, writeBatch, collection, getDocs, signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile } from '../firebase';
 import { UserProfile, UserSettings, DailyHabits, MonthlyHabits, BudgetData, Streak, Achievement, LifetimeStats } from '../types';
 import { DEFAULT_SETTINGS, DEFAULT_HABITS, DEFAULT_MONTHLY_HABITS, DEFAULT_BUDGET, DEFAULT_LIFETIME_STATS } from '../constants';
 import { ACHIEVEMENTS } from '../achievements';
@@ -9,6 +9,8 @@ interface AuthContextType {
   user: (UserProfile & { email: string; displayName: string }) | null;
   loading: boolean;
   login: () => Promise<void>;
+  emailLogin: (email: string, pass: string) => Promise<void>;
+  signup: (email: string, pass: string, name: string) => Promise<void>;
   logout: () => Promise<void>;
   updateSettings: (settings: Partial<UserSettings>) => Promise<void>;
   updateHabits: (habits: Partial<DailyHabits>) => Promise<void>;
@@ -177,6 +179,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await signInWithPopup(auth, googleProvider);
     } catch (error) {
       console.error("Login error:", error);
+      throw error;
+    }
+  };
+
+  const emailLogin = async (email: string, pass: string) => {
+    try {
+      await signInWithEmailAndPassword(auth, email, pass);
+    } catch (error) {
+      console.error("Email login error:", error);
+      throw error;
+    }
+  };
+
+  const signup = async (email: string, pass: string, name: string) => {
+    try {
+      const userCredential = await createUserWithEmailAndPassword(auth, email, pass);
+      await updateProfile(userCredential.user, { displayName: name });
+    } catch (error) {
+      console.error("Signup error:", error);
+      throw error;
     }
   };
 
@@ -540,7 +562,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, updateSettings, updateHabits, updateMonthlyHabits, updateBudget, unlockAchievement, updateLifetimeStats, deleteAccount, downloadUserData }}>
+    <AuthContext.Provider value={{ user, loading, login, emailLogin, signup, logout, updateSettings, updateHabits, updateMonthlyHabits, updateBudget, unlockAchievement, updateLifetimeStats, deleteAccount, downloadUserData }}>
       {children}
     </AuthContext.Provider>
   );
